@@ -4,3 +4,7 @@
 .vscode/
 .DS_Store
 Thumbs.db
+
+# private creative source material. never commit; the repo is public.
+behindthesite.txt
+_private/
