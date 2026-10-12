@@ -189,8 +189,8 @@ const EYE = 1.6;
 const RADIUS = 0.32;
 const FOG = 0.13;
 const LAMP_INTENSITY = 9;
-const STILL_MS = 30000;    // stand still this long and a door appears
-const STILL_ROOMS = 20;    // ...but only after this many rooms
+const STILL_MS = 20000;    // stand still this long and a door appears
+const STILL_ROOMS = 12;    // ...but only after this many rooms
 const KEY_ROOMS = 'cizole.backrooms.rooms';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -224,16 +224,18 @@ function edgeOpen(x, z, e) {
   return baseOpen(x, z, e) || (e === 0 && allClosedBase(x, z)); // a sealed room gets one way out, on its -x side
 }
 const edgeOffset = (x, z, e) => (r01(x, z, 21 + e) - 0.5) * 4; // where along the wall the doorway is
+// 0-3 are rooms and 4 is a hallway. 5, 6 and 7 are the wrong ones: dark, a window, a map.
 function layoutOf(x, z) {
   if (x === 0 && z === 0) return 0;
   const r = r01(x, z, 31);
-  return r < 0.36 ? 0 : r < 0.56 ? 1 : r < 0.7 ? 2 : r < 0.85 ? 3 : 4;
+  return r < 0.36 ? 0 : r < 0.55 ? 1 : r < 0.68 ? 2 : r < 0.82 ? 3 : r < 0.88 ? 4 : r < 0.92 ? 5 : r < 0.96 ? 6 : 7;
 }
-const STRAYS = ['sofa', 'beanbag', 'tank', 'sock', 'chair', 'sign', 'door015'];
+const STRAYS = ['sofa', 'beanbag', 'tank', 'sock', 'chair', 'sign', 'door015', 'door019'];
+let strayRate = 1 / 10;    // goes up once you've seen enough rooms to notice things coming back
 function strayOf(x, z) {
   if (x === 0 && z === 0) return null;
-  if (layoutOf(x, z) === 4) return null; // nothing in the hallways
-  if (r01(x, z, 41) > 1 / 15) return null;
+  if (layoutOf(x, z) >= 4) return null; // nothing in the hallways or the wrong rooms
+  if (r01(x, z, 41) > strayRate) return null;
   return STRAYS[Math.floor(r01(x, z, 42) * STRAYS.length)];
 }
 const fixtureState = (x, z, i) => { const r = r01(x, z, 51 + i); return r < 0.7 ? 'on' : r < 0.86 ? 'flicker' : 'dark'; };
@@ -405,6 +407,78 @@ function run(renderer) {
     return c;
   }
 
+  function windowCanvas() {
+    // a window, painted on. the weather in it is good. it was painted that way.
+    const [c, g] = makeCanvas(256, 192);
+    const sky = g.createLinearGradient(0, 0, 0, 192);
+    sky.addColorStop(0, '#7fb6e3');
+    sky.addColorStop(1, '#dcebf5');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 256, 192);
+    g.fillStyle = '#f3dc7a';
+    g.beginPath();
+    g.arc(196, 48, 20, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    for (const [x, y, r] of [[70, 70, 16], [92, 64, 20], [116, 72, 15], [150, 120, 13], [168, 116, 16]]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#6f8a4a';
+    g.fillRect(0, 150, 256, 42);
+    // the brush showed. it always does
+    g.strokeStyle = 'rgba(255,255,255,0.12)';
+    g.lineWidth = 6;
+    for (let y = 8; y < 192; y += 14) {
+      g.beginPath();
+      g.moveTo(0, y);
+      g.lineTo(256, y + rnd(-3, 3));
+      g.stroke();
+    }
+    // the frame
+    g.strokeStyle = '#e8e2d2';
+    g.lineWidth = 14;
+    g.strokeRect(7, 7, 242, 178);
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(128, 0);
+    g.lineTo(128, 192);
+    g.moveTo(0, 96);
+    g.lineTo(256, 96);
+    g.stroke();
+    return c;
+  }
+  function noteCanvas() {
+    // a map of the backrooms, taped up at eye height
+    const [c, g] = makeCanvas(192, 256);
+    g.fillStyle = '#efe9d8';
+    g.fillRect(0, 0, 192, 256);
+    specks(g, 192, 256, 300, '90,80,60', 0.12, 1.4);
+    g.fillStyle = '#1d1b17';
+    g.font = '700 18px "Space Mono", monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('YOU ARE HERE', 96, 34);
+    g.fillStyle = '#c9b46a';
+    g.fillRect(36, 60, 120, 120);
+    g.strokeStyle = '#1d1b17';
+    g.lineWidth = 2;
+    g.strokeRect(36, 60, 120, 120);
+    g.fillStyle = '#b0453a';
+    g.beginPath();
+    g.arc(96, 120, 5, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#6b665a';
+    g.font = '400 11px "Space Mono", monospace';
+    g.fillText('(the whole map)', 96, 204);
+    g.fillText('not to scale.', 96, 226);
+    g.fillStyle = 'rgba(232,217,168,0.8)';
+    g.fillRect(-10, 6, 60, 16);
+    g.fillRect(142, 6, 60, 16);
+    return c;
+  }
+
   // ---------- shared materials and geometries ----------
   const wallTex = toTexture(wallpaperCanvas());
   const wallMat = lambert({ map: wallTex });
@@ -418,6 +492,8 @@ function run(renderer) {
   const frameMat = lambert({ color: '#9f9c90' });
   const floorGeo = new THREE.PlaneGeometry(CELL, CELL);
   const pillarGeo = new THREE.BoxGeometry(0.55, H, 0.55);
+  const paneGeo = new THREE.PlaneGeometry(1.3, 0.98);
+  const noteGeo = new THREE.PlaneGeometry(0.3, 0.4);
 
   // a wall segment of any length, with the paper at a constant scale
   function wallGeo(len, height, thick = T) {
@@ -439,16 +515,30 @@ function run(renderer) {
     chair: lambert({ color: '#5a5c60' }),
     sign: lambert({ map: toTexture(textCanvas(128, 256, '#e8c81f', [['CAUTION', 20, 60, '#1d1b17', 700], ['WET', 34, 120, '#1d1b17', 700], ['FLOOR', 34, 160, '#1d1b17', 700], ['(always)', 14, 220]])) }),
     door: lambert({ map: toTexture(textCanvas(128, 256, '#77766f', [['015', 30, 74, '#e8e2d2', 700], ['closed', 14, 108, '#e8e2d2']])) }),
+    door019: lambert({ map: toTexture(textCanvas(128, 256, '#77766f', [['019', 30, 74, '#e8e2d2', 700], ['closed', 14, 108, '#e8e2d2']])) }),
+    window: lambert({ map: toTexture(windowCanvas()) }),
+    note: lambert({ map: toTexture(noteCanvas()) }),
   };
+  // the same things keep turning up. the lines know.
   const STRAY_LINES = {
-    sofa: "the sofa from the 70s room. it's a long way from 1976. so are you.",
-    beanbag: 'a beanbag. someone sat here once. the dent says so.',
-    tank: 'a fish tank on the carpet. no fish. the water is still.',
-    sock: 'a single sock. the other one is somewhere in here. probably.',
-    chair: 'a folding chair, facing the wall. it was put there on purpose.',
-    sign: 'wet floor. the carpet has been wet since before the sign.',
-    door015: '015. closed. it was weird. even for here.',
+    sofa: ["the sofa from the 70s room. it's a long way from 1976. so are you.", "the sofa again. it's following you. slowly. it's a sofa.", 'the sofa. you could sit down. nobody would know. the sofa would.'],
+    beanbag: ['a beanbag. someone sat here once. the dent says so.', 'the beanbag. the dent is fresher.', 'the beanbag. the dent is yours now.'],
+    tank: ['a fish tank on the carpet. no fish. the water is still.', "the tank again. still no fish. the water's lower.", "the tank. the water's gone. the fish were never the point."],
+    sock: ['a single sock. the other one is somewhere in here. probably.', 'a sock. the other one. or the same one.', "the sock again. it's the same sock. there is one sock.", 'the sock.'],
+    chair: ['a folding chair, facing the wall. it was put there on purpose.', "the chair. it's been moved. it's still facing the wall.", 'the chair again. it gets around. it never turns round.', 'the chair.'],
+    sign: ['wet floor. the carpet has been wet since before the sign.', "wet floor, again. it's the same floor.", "the sign. it's right. it's always right. that's the problem."],
+    door015: ['015. closed. it was weird. even for here.', '015 again. still closed. it followed you here to stay closed.', '015.'],
+    door019: ['019. closed. every way was up. none led out.', '019 again. it got here by going up.', '019.'],
+    window: ["the room with the window. the window is painted on. it's a good painting.", "the window again. the weather in it hasn't changed.", 'the window. still painted. still a nice day in it.'],
+    note: ['a map. you are here. here is a yellow square. that is the whole map.', 'the map again. you are still here.', 'the map. here.'],
+    dark: ['the lights are off in this one. the switch is in another one.', "dark again. it's the same dark.", 'dark.'],
   };
+  const seenStray = {};
+  function strayLine(kind) {
+    const n = seenStray[kind] = (seenStray[kind] || 0) + 1;
+    const lines = STRAY_LINES[kind];
+    return lines[Math.min(n - 1, lines.length - 1)];
+  }
   function buildStray(kind, x, z, angle) {
     const g = new THREE.Group();
     if (kind === 'sofa') {
@@ -505,8 +595,8 @@ function run(renderer) {
         face.rotation.x = s * 0.35;
         g.add(face);
       }
-    } else if (kind === 'door015') {
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.05, 0.05), strayMats.door);
+    } else if (kind === 'door015' || kind === 'door019') {
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.05, 0.05), kind === 'door019' ? strayMats.door019 : strayMats.door);
       leaf.position.y = 1.025;
       const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), lambert({ color: '#b08d3a' }));
       knob.position.set(0.36, 1.0, 0.05);
@@ -626,7 +716,35 @@ function run(renderer) {
       }
     }
 
-    // the lights: one panel, or two in a hallway
+    if (layout === 6) {
+      // the room with the window. the window is painted on.
+      const geo = wallGeo(3.2, H);
+      geos.push(geo);
+      const m = new THREE.Mesh(geo, wallMat);
+      m.position.set(x0, H / 2, z0 - 1.6);
+      group.add(m);
+      rects.push([x0 - 1.6, z0 - 1.6 - T / 2, x0 + 1.6, z0 - 1.6 + T / 2]);
+      for (const s of [-1, 1]) {
+        const pane = new THREE.Mesh(paneGeo, strayMats.window);
+        pane.position.set(x0, 1.55, z0 - 1.6 + s * (T / 2 + 0.006));
+        pane.rotation.y = s < 0 ? Math.PI : 0;
+        group.add(pane);
+      }
+      strays.push({ kind: 'window', x: x0, z: z0 - 1.6, said: false, group: null });
+    }
+    if (layout === 7) {
+      // a map, taped to a pillar at eye height
+      pillarAt(0, 0);
+      for (const s of [-1, 1]) {
+        const note = new THREE.Mesh(noteGeo, strayMats.note);
+        note.position.set(x0, 1.5, z0 + s * (0.275 + 0.006));
+        note.rotation.y = s < 0 ? Math.PI : 0;
+        group.add(note);
+      }
+      strays.push({ kind: 'note', x: x0, z: z0, said: false, group: null });
+    }
+
+    // the lights: one panel, or two in a hallway. none that work in a dark room.
     const spots = layout === 4 ? [[-2, 0], [2, 0]] : [[0, 0]];
     spots.forEach(([px, pz], i) => {
       const mat = new THREE.MeshBasicMaterial({ color: PANEL_ON.clone() });
@@ -638,7 +756,7 @@ function run(renderer) {
       frame.position.set(x0 + px, H - 0.03, z0 + pz);
       frame.rotation.y = panel.rotation.z;
       group.add(panel, frame);
-      const state = fixtureState(cx, cz, i);
+      const state = layout === 5 ? 'dark' : fixtureState(cx, cz, i);
       fixtures.push({
         x: x0 + px, z: z0 + pz, mat,
         base: state === 'dark' ? 0 : 1, faulty: state === 'flicker' && !reduceMotion,
@@ -654,7 +772,7 @@ function run(renderer) {
       let angle = r01(cx, cz, 44) * Math.PI * 2;
       let px = x0 + sx, pz = z0 + sz;
       if (kind === 'chair') angle = q % 2 ? -Math.PI / 2 : Math.PI / 2; // facing the nearest wall
-      if (kind === 'door015') { px = x0 + (q % 2 ? 1 : -1) * (half - 0.05 - T / 2); pz = z0 + sz * 0.5; angle = q % 2 ? -Math.PI / 2 : Math.PI / 2; }
+      if (kind === 'door015' || kind === 'door019') { px = x0 + (q % 2 ? 1 : -1) * (half - 0.05 - T / 2); pz = z0 + sz * 0.5; angle = q % 2 ? -Math.PI / 2 : Math.PI / 2; }
       const stray = buildStray(kind, px, pz, angle);
       group.add(stray);
       strays.push({ kind, x: px, z: pz, said: false, group: stray });
@@ -839,9 +957,13 @@ function run(renderer) {
 
   // ---------- captions along the way ----------
   const MILESTONES = new Map([
+    [3, 'three rooms. they look alike because they are alike.'],
+    [6, "six. you've been walking in a straight line. it doesn't matter which one."],
     [10, 'this one looks familiar. they all do.'],
+    [12, "there's no way out by walking. that's been checked. by you, just now."],
     [15, "there's a link in the corner. that's cheating. it's allowed."],
     [25, 'you passed this pillar. or its cousin.'],
+    [30, 'thirty. nobody has walked out of here. nobody has tried the other thing.'],
     [50, 'rooms: 50. exits: 0. the ratio is holding.'],
     [100, 'a hundred rooms. the carpet is the same carpet. it was always the same carpet.'],
   ]);
@@ -852,8 +974,20 @@ function run(renderer) {
     'somewhere in here there is a room with a window. this is not it.',
     'the wallpaper was a choice. someone made it. once.',
     'the doorways have no doors. the doors are somewhere else, in a pile.',
+    'the ceiling tiles have been counted. the count was wrong.',
+    "it isn't a maze. a maze has an idea.",
+    "if you hear footsteps, they're yours. probably yours.",
+    'nobody built this. it was found like this, which is worse.',
   ];
-  let nextAmbient = performance.now() + rnd(35000, 60000);
+  let ambientBag = [];
+  function nextAmbientLine() {
+    if (!ambientBag.length) ambientBag = AMBIENT.slice().sort(() => Math.random() - 0.5);
+    return ambientBag.pop();
+  }
+  let nextAmbient = performance.now() + rnd(20000, 30000);
+  let stoppedOnce = false;
+  let exitLost = 0;
+  const LOST_LINES = ['it was there. you moved.', 'it was there again. you moved again.', 'it keeps being there. you keep moving. one of you should stop.'];
   let stillSaid = false;
   let stillSince = performance.now();
   let lookStillSince = performance.now();
@@ -996,7 +1130,7 @@ function run(renderer) {
       // and now there's something in the room with you
       const c = cells.get(key(curCx, curCz));
       if (!c) return;
-      const kind = pick(STRAYS.filter(k => k !== 'door015'));
+      const kind = pick(STRAYS.filter(k => !k.startsWith('door')));
       const a = player.yaw + Math.PI + rnd(-0.6, 0.6);
       const [x, z] = collide(player.x - Math.sin(a) * 2.2, player.z - Math.cos(a) * 2.2);
       const stray = buildStray(kind, x, z, rnd(0, Math.PI * 2));
@@ -1063,19 +1197,24 @@ function run(renderer) {
       if (!visited.has(k)) {
         visited.add(k);
         roomsEl.textContent = visited.size;
-        const line = MILESTONES.get(visited.size);
+        strayRate = visited.size >= 10 ? 1 / 5 : 1 / 10;
+        const line = visited.size === 20
+          ? (stoppedOnce ? 'twenty rooms. the ratio is holding.' : "twenty rooms. you haven't stood still once. the room noticed.")
+          : MILESTONES.get(visited.size);
         if (line) say(line, 5000);
+        else if (layoutOf(cx, cz) === 5) say(strayLine('dark'), 5000);
       }
     }
 
     // standing still
+    if (now - stillSince > 4000 && visited.size > 2) stoppedOnce = true;
     if (!stillSaid && now - stillSince > 8000 && visited.size > 2) {
       stillSaid = true;
-      say("the hum is louder when you stop. it isn't. you just hear it now.");
+      say('the hum is louder when you stop. keep stopping.');
     }
     if (now > nextAmbient && !leaving) {
-      nextAmbient = now + rnd(40000, 70000);
-      say(pick(AMBIENT));
+      nextAmbient = now + rnd(25000, 40000);
+      say(nextAmbientLine());
     }
 
     // the way out is to stop looking for it
@@ -1085,13 +1224,13 @@ function run(renderer) {
       const dist = Math.hypot(exit.x - player.x, exit.z - player.z);
       if (exit.state === 'fading-in') {
         exit.t = Math.min(1, exit.t + dt / (reduceMotion ? 0.3 : 1.6));
-        if (moving || looked) loseExit('it was there. you moved.');
+        if (moving || looked) loseExit(LOST_LINES[Math.min(exitLost++, LOST_LINES.length - 1)]);
         else if (exit.t >= 1) { exit.state = 'solid'; exit.since = now; }
       } else if (exit.state === 'solid') {
         exit.minDist = Math.min(exit.minDist, dist);
         const facingAway = Math.abs(Math.atan2(Math.sin(player.yaw - exit.yaw), Math.cos(player.yaw - exit.yaw))) > Math.PI / 2;
         if (dist < 0.9) leave();
-        else if (dist > exit.minDist + 1.2 || facingAway) loseExit('it was there. you moved.');
+        else if (dist > exit.minDist + 1.2 || facingAway) loseExit(LOST_LINES[Math.min(exitLost++, LOST_LINES.length - 1)]);
         else if (now - exit.since > 20000) loseExit('the door got tired of waiting. so did you, probably.');
       } else if (exit.state === 'fading-out') {
         exit.t = Math.max(0, exit.t - dt / 0.6);
@@ -1142,7 +1281,7 @@ function run(renderer) {
           if (st.said) continue;
           if (Math.hypot(st.x - player.x, st.z - player.z) < 2.6) {
             st.said = true;
-            say(STRAY_LINES[st.kind], 5000);
+            say(strayLine(st.kind), 5000);
           }
         }
       }
@@ -1194,10 +1333,17 @@ function run(renderer) {
   resize();
   ensureCells();
   if (!document.hidden) start();
+  // a handle for poking at it from devtools, only when asked for
+  if (new URLSearchParams(location.search).has('debug')) {
+    window.__br = {
+      player, visited, cells, exit, layoutOf, strayOf, r01,
+      go(x, z) { player.x = x; player.z = z; player.vx = player.vz = 0; },
+    };
+  }
 
   setTimeout(() => say(lifetime > 0
     ? `the backrooms. you've been in ${lifetime} of these before. they don't remember you.`
-    : 'the backrooms. the doorways go to more of this.'), 700);
+    : "the backrooms. the doorways go to more of this. the link in the corner doesn't."), 700);
 }
 </script>
 <script src="../assets/rooms.js"></script>
