@@ -5,6 +5,7 @@
 // The list sorts itself by number, so moving a room is just changing its `n`. Once the
 // site settles, numbers are permanent. A retired room stays here with `defunct: '<reason>'`:
 // it shows as closed (struck through, not clickable) everywhere rooms are listed.
+// Keep the reason short (about 40 characters) so the lobby row stays one line like the others.
 // A room with `hidden: true` is a secret: it's left out of every list until the
 // visitor has unlocked it (the lobby's Konami code sets `cizole.nothing`).
 (() => {
@@ -27,7 +28,7 @@
     { n: '016', slug: 'junk-drawer', name: 'junk drawer', blurb: 'no organizational guarantees' },
     { n: '017', slug: 'basement', name: 'the basement', blurb: 'the doors go to the rooms. mostly.' },
     { n: '018', slug: 'weather', name: 'weather', blurb: 'it is not snowing in here' },
-    { n: '019', slug: 'escher', name: 'escher room', blurb: 'every way is up', defunct: 'closed. every way was up. none of them was out.' },
+    { n: '019', slug: 'escher', name: 'escher room', blurb: 'every way is up', defunct: 'closed. every way was up. none led out.' },
     { n: '020', slug: 'sauna', name: 'sauna', blurb: "it's never enough" },
     { n: '021', slug: 'freezer', name: 'freezer', blurb: 'the door closes. they do that.' },
     { n: '022', slug: 'retro', name: 'retro gaming', blurb: 'blow on it first' },
