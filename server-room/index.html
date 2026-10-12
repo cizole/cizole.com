@@ -125,7 +125,7 @@
     border-radius: 1px;
     background: #ecebe4;
     color: #111;
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1.4;
     letter-spacing: 0.03em;
   }
@@ -211,7 +211,7 @@
     border: 1px solid #243320;
     background: #0d1a0b;
     color: var(--acid);
-    font-size: 10px;
+    font-size: 11px;
     text-shadow: 0 0 4px rgba(200, 255, 61, 0.6);
   }
 
@@ -330,7 +330,7 @@
   .tower .sticker { position: absolute; left: 12px; top: 112px; transform: rotate(-2deg); }
   .tower .power { position: absolute; left: 14px; bottom: 24px; width: 13px; height: 13px; border: 1px solid #a89f84; border-radius: 50%; background: #c7bea3; }
   .tower .pled { position: absolute; left: 36px; bottom: 28px; width: 5px; height: 5px; border-radius: 50%; background: #4be36a; box-shadow: 0 0 5px #4be36a; }
-  .tower .turbo { position: absolute; left: 50px; bottom: 25px; font-size: 7px; letter-spacing: 0.05em; }
+  .tower .turbo { position: absolute; left: 50px; bottom: 25px; font-size: 8px; letter-spacing: 0.05em; }
   .tower .turbo::before {
     content: "";
     display: inline-block;
@@ -1017,7 +1017,11 @@
 
   // ---------- shrink the room on small screens ----------
   const room = $('#room');
-  function fit() { room.style.zoom = Math.min(1, (innerWidth - 32) / 680).toFixed(3); }
+  // the scene is drawn at 680px and zoomed to fit: up to 1.35x on a wide screen so the labels are legible
+  function fit() {
+    const w = Math.min(innerWidth, (window.visualViewport && visualViewport.width) || innerWidth);
+    room.style.zoom = Math.min(1.35, (w - 32) / 680).toFixed(3);
+  }
   addEventListener('resize', fit);
   fit();
 
