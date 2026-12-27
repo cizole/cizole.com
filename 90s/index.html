@@ -165,7 +165,7 @@
     background: #f4f8ff;
     clip-path: polygon(0 100%, 30% 25%, 48% 55%, 70% 0, 100% 100%);
   }
-  .poster .word { position: absolute; left: 0; right: 0; top: 0.5cqw; color: #fff23b; font-family: "Permanent Marker", cursive; font-size: 1.7cqw; font-style: italic; text-align: center; text-shadow: 0.15cqw 0.15cqw 0 #b3006b; }
+  .poster .word { position: absolute; left: 0; right: 0; top: 0.5cqw; color: #fff23b; font-family: "Permanent Marker", cursive; font-size: 1.45cqw; font-style: italic; text-align: center; text-shadow: 0.15cqw 0.15cqw 0 #b3006b; }
   .poster .rider { position: absolute; left: 46%; top: 31%; width: 0.7cqw; height: 1.4cqw; border-radius: 0.4cqw 0.4cqw 0.2cqw 0.2cqw; background: #111; transform: rotate(-24deg); }
   .poster .board { position: absolute; left: 32%; top: 42%; width: 3cqw; height: 0.6cqw; border-radius: 0.4cqw; background: #111; transform: rotate(-24deg); }
 
@@ -582,6 +582,10 @@
   .caption { margin: 0; min-height: 2.8em; font-size: 15px; line-height: 1.4; transition: opacity 0.2s; }
   .caption.fade { opacity: 0; }
   .toggles { flex: none; display: flex; gap: 8px; }
+  @media (max-width: 560px) {
+    .hud { flex-wrap: wrap; gap: 8px; }
+    .caption { flex: 1 1 100%; }
+  }
   .pill { padding: 6px 12px; border: 1px solid var(--faint); border-radius: 999px; background: #1a1916; color: var(--dim); font: 14px var(--font); cursor: pointer; }
   .pill.on { border-color: var(--acid); color: var(--acid); }
   .rotate-hint { display: none; width: var(--w); margin: 10px auto 0; color: var(--dim); font-size: 13px; }

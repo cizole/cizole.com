@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../assets/site.css">
 <style>
   .page {
-    --w: max(300px, min(calc(100vw - 32px), calc((100dvh - 170px) * 1.6), 1200px));
+    --w: max(300px, min(calc(100vw - 32px), calc((100dvh - 180px) * 1.6), 1200px));
     width: var(--w);
     margin: 0 auto;
     padding: 52px 0 24px;
@@ -235,7 +235,7 @@
   .sw.fans { left: 6.5cqw; top: 4cqw; }
   .sw.coffee { left: 11cqw; top: 4cqw; }
 
-  .leds { position: absolute; left: 1.6cqw; top: 13cqw; display: grid; gap: 0.6cqw; }
+  .leds { position: absolute; left: 1.6cqw; top: 17.2cqw; display: grid; gap: 0.6cqw; }
   .led { display: flex; align-items: center; gap: 0.7cqw; white-space: nowrap; font-size: max(9px, 1.05cqw); }
   .led i { width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: #3f4a2a; box-shadow: 0 0 0.6cqw transparent; transition: background 0.4s, box-shadow 0.4s; }
   .led.ok i { background: #6fd06a; box-shadow: 0 0 0.6cqw #6fd06a; }
@@ -299,6 +299,17 @@
   .cover:focus-visible { outline: 2px solid var(--acid); }
   .gravity .count { position: absolute; left: -2cqw; right: -2cqw; top: 11.4cqw; text-align: center; color: #9a978e; font-size: max(9px, 0.95cqw); white-space: nowrap; }
 
+  /* on a small capsule the labels shrink with it. they stopped being readable before they stopped fitting. */
+  @container (max-width: 860px) {
+    .hatch .sign { font-size: 1.3cqw; }
+    .patch { font-size: 1.1cqw; }
+    .iss { font-size: max(1.15cqw, min(8px, 2.2cqw)); }
+    .panel .title, .sw .lbl { font-size: 1.1cqw; }
+    .led { font-size: 1.2cqw; }
+    .gravity .gl { font-size: 1.1cqw; }
+    .gravity .count { font-size: 0.95cqw; }
+  }
+
   /* the drifting things live on this canvas, above everything */
   #things { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
@@ -307,6 +318,10 @@
   .caption { position: absolute; left: 0; right: 0; top: 0; margin: 0; will-change: transform; }
   .controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 6px; color: var(--dim); font-size: 12px; }
   .controls .hint { flex: 1; }
+  @media (max-width: 560px) {
+    .controls { flex-wrap: wrap; justify-content: flex-start; }
+    .controls .hint { flex-basis: 100%; }
+  }
   .pill {
     padding: 6px 12px;
     border: 1px solid #34312b;

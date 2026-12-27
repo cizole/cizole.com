@@ -38,7 +38,7 @@ Then open http://127.0.0.1:8765/.
 
 ## adding a room
 
-1. Make a folder with an `index.html`. Copy the scaffolding from any room: `../assets/site.css`, the lobby link, the favicon link, and `rooms.js` then `away.js` right before `</body>`.
+1. Make a folder with an `index.html`. Copy the scaffolding from any room: `../assets/site.css`, the lobby link, the favicon link, and the script tags right before `</body>`, in the same order.
 2. Add one line to `assets/rooms.js` with the next number, just above about (which is always 999).
 3. Optionally, give it a light color in the basement's `GLOW` map. Otherwise its door gets a plain warm one.
 

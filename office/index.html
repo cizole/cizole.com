@@ -363,26 +363,26 @@
 
   .keyboard { position: absolute; left: 40.5%; top: 53%; width: 19%; height: 2.6%; border-radius: 0.3cqw; background: repeating-linear-gradient(90deg, #d7d2c6 0 0.9cqw, #bfb9ab 0.9cqw 1.05cqw); box-shadow: 0 0.15cqw 0.3cqw rgba(0, 0, 0, 0.3); }
   .mouse { position: absolute; left: 60.5%; top: 52.8%; width: 2cqw; height: 3cqw; border-radius: 50% 50% 45% 45%; background: linear-gradient(#e2ddd0, #c5bfb1); box-shadow: 0 0.15cqw 0.3cqw rgba(0, 0, 0, 0.3); }
-  .mug { left: 31%; top: 49%; width: 4%; height: 7%; }
-  .mug .cup { position: absolute; left: 0; width: 72%; height: 100%; border-radius: 0.2cqw 0.2cqw 0.5cqw 0.5cqw; background: linear-gradient(90deg, #f0ede4, #d8d3c6); }
+  .mug { left: 31%; top: 50.2%; width: 4%; height: 7%; }
+  .mug .cup { position: absolute; left: 0; top: 0; width: 72%; height: 100%; border-radius: 0.2cqw 0.2cqw 0.5cqw 0.5cqw; background: linear-gradient(90deg, #f0ede4, #d8d3c6); }
   .mug .cup::after { content: "ok"; position: absolute; inset: 0; display: grid; place-items: center; color: #b8322a; font-size: 1cqw; font-weight: 700; }
   .mug .handle { position: absolute; right: 0; top: 22%; width: 34%; height: 46%; border: 0.35cqw solid #d8d3c6; border-left: 0; border-radius: 0 0.8cqw 0.8cqw 0; }
   .mug .steam { position: absolute; left: 25%; top: -55%; width: 25%; height: 55%; border-radius: 50%; border: 0.12cqw solid rgba(255, 255, 255, 0.55); border-color: rgba(255, 255, 255, 0.55) transparent; animation: steam 2.4s ease-in-out infinite; }
   @keyframes steam { 50% { transform: translateY(-0.4cqw) scaleX(-1); opacity: 0.3; } }
-  .stapler { left: 64.5%; top: 51.5%; width: 6%; height: 4%; }
+  .stapler { left: 35.4%; top: 53.6%; width: 4.6%; height: 3.4%; }
   .stapler .top { position: absolute; left: 0; right: 0; top: 0; height: 55%; border-radius: 0.5cqw 0.2cqw 0.2cqw 0.2cqw; background: linear-gradient(#d0453a, #a8352c); transform-origin: 100% 100%; }
   .stapler.snap .top { animation: snap 0.25s; }
   @keyframes snap { 50% { transform: rotate(6deg); } }
   .stapler .bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; border-radius: 0.2cqw; background: #2a2a2a; }
 
   /* desk phone */
-  .phone { left: 66%; top: 41%; width: 8%; height: 13%; }
-  .phone .body { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; border-radius: 0.5cqw 0.5cqw 0.3cqw 0.3cqw; background: linear-gradient(#e9e4d6, #cfc8b8); box-shadow: 0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.3); transform: skewX(-6deg); }
-  .phone .keys { position: absolute; left: 44%; right: 12%; top: 40%; bottom: 14%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.15cqw; }
+  .phone { left: 64%; top: 44%; width: 8%; height: 13%; }
+  .phone .body { position: absolute; left: 0; right: 0; bottom: 0; height: 84%; border-radius: 0.5cqw 0.5cqw 0.3cqw 0.3cqw; background: linear-gradient(#e9e4d6, #cfc8b8); box-shadow: 0 0.3cqw 0.6cqw rgba(0, 0, 0, 0.3); transform: skewX(-6deg); }
+  .phone .keys { position: absolute; left: 44%; right: 12%; top: 46%; bottom: 20%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.15cqw; }
   .phone .keys i { background: #8f8a7d; border-radius: 0.1cqw; }
   .phone .handset { position: absolute; left: 4%; width: 34%; top: 8%; height: 84%; border-radius: 1cqw; background: linear-gradient(90deg, #d9d3c5, #b9b3a4); box-shadow: 0 0.2cqw 0.4cqw rgba(0, 0, 0, 0.3); }
-  .phone .lcd { position: absolute; left: 44%; right: 12%; top: 18%; height: 16%; background: #8ca67e; }
-  .phone .vm { position: absolute; left: 44%; top: 4%; width: 0.7cqw; height: 0.7cqw; border-radius: 50%; background: #5a2a22; }
+  .phone .lcd { position: absolute; left: 44%; right: 12%; top: 25%; height: 16%; background: #8ca67e; }
+  .phone .vm { position: absolute; left: 77%; top: 84%; width: 0.7cqw; height: 0.7cqw; border-radius: 50%; background: #5a2a22; }
   .phone.waiting .vm { background: var(--led); box-shadow: 0 0 0.6cqw var(--led); animation: blink 1.2s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0.2; } }
   .phone .cord { position: absolute; left: 20%; top: 88%; width: 26%; height: 22%; border-bottom: 0.25cqw dotted #9a9385; border-radius: 0 0 50% 50%; }

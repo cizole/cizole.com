@@ -137,7 +137,7 @@ a.rooms-item:hover, a.rooms-item:focus-visible { background: #1d1c19; color: var
   vertical-align: middle;
 }
 .rooms-item.seen .rooms-num::before, .exhibits .seen .num::before { background: var(--acid); }
-.rooms-keys { flex-basis: 100%; margin-top: 4px; color: #6a655a; font-size: 12px; }
+.rooms-keys { flex-basis: 100%; margin-top: 4px; color: #8a8475; font-size: 12px; }
 .rooms-item.defunct .rooms-name { text-decoration: line-through; }
 .rooms-num { color: var(--dim); }
 .rooms-foot {
