@@ -1284,8 +1284,15 @@
     if (!parts.length) return 'while you were gone nothing changed. the mountain is patient.';
     return `while you were gone ${parts.join(' and ')}.`;
   }
+  let returns = 0;
   addEventListener('cizole:return', async e => {
     const away = e.detail?.awayMs ?? 0;
+    if (away >= 15000) returns++;
+    const dust = window.CIZOLE_DUST;
+    if (returns === 3 && dust && dust.echo('weather.again', 1, () => {})) {
+      sayFor(dust.data.echoes['weather.again'], 9000);
+      return;
+    }
     if (away < 60000 || !data) return;
     const before = data;
     const beforeW = weather;
@@ -1317,6 +1324,8 @@
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

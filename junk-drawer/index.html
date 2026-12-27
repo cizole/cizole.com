@@ -542,7 +542,12 @@
     usb: {
       name: 'a usb stick',
       tag: "usb stick labeled 'backup?'. the question mark is doing a lot of work.",
-      desc: "a usb stick labeled 'backup?'. it holds 2 gigabytes of something. nobody has checked what. nobody is ready to check what.",
+      desc(it) {
+        const dust = window.CIZOLE_DUST;
+        let line = null;
+        if (dust) dust.echo('junk.backup', 2, () => { line = dust.data.echoes['junk.backup']; });
+        return line || "a usb stick labeled 'backup?'. it holds 2 gigabytes of something. nobody has checked what. nobody is ready to check what.";
+      },
       build: box(46, 16, 3),
       draw() {
         rr(-23, -8, 34, 16, 3); fill('#ecebe4');
@@ -1334,6 +1339,8 @@
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

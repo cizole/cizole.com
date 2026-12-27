@@ -708,14 +708,14 @@ function run(renderer) {
 
     const pivot = new THREE.Group();
     pivot.position.set(-0.45, 0, 0.03);
-    const paint = d.locked || d.defunct ? '#77766f' : PAINT[index % PAINT.length];
+    const paint = d.locked || d.defunct || d.down ? '#77766f' : PAINT[index % PAINT.length];
     // tall enough to tuck just behind the header, so there's no sliver of wall above the door
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.12, 0.045), lambert({ map: toTexture(doorCanvas(paint, d.locked, d.defunct)) }));
     leaf.position.set(0.45, 1.06, 0);
     const knob = new THREE.Mesh(knobGeo, knobMat);
     knob.position.set(0.36, -0.03, 0.045);
     leaf.add(knob);
-    if (!d.locked) {
+    if (!d.locked && !d.down) {
       const plate = new THREE.Mesh(plateGeo, lambert({ map: toTexture(plateCanvas(d.n, d.name, false)) }));
       plate.position.set(0, 0.6, 0.03);
       leaf.add(plate);
@@ -745,6 +745,27 @@ function run(renderer) {
   lobbyDoor.group.position.z = 0.02;
   lobbyDoor.cx = 0;
   lobbyDoor.cz = endZ;
+  // the door down. it isn't there until the basement decides it is (see the motion sensor).
+  const DUST_B = ((window.CIZOLE_DUST && window.CIZOLE_DUST.data) || {}).basement || {};
+  const DOWN = { n: '', name: '', href: './storage/', glow: '#9fb7c9', down: true };
+  const downDoor = makeDoor(DOWN, 4, endGroup);
+  downDoor.group.position.set(-1.05, 0, 0.02);
+  downDoor.group.visible = false;
+  downDoor.cx = -1.05;
+  downDoor.cz = endZ;
+  // a seam of cold light under it, and the cold light itself
+  const seam = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.035), new THREE.MeshBasicMaterial({ color: DOWN.glow, fog: false }));
+  seam.rotation.x = -Math.PI / 2;
+  seam.position.set(0, 0.012, 0.09);
+  downDoor.group.add(seam);
+  const draftLight = new THREE.PointLight(DOWN.glow, 0, 3.5);
+  draftLight.position.set(0, 0.25, 0.5);
+  downDoor.group.add(draftLight);
+  function revealDown() {
+    sensorGaveUp = true;
+    downDoor.group.visible = true;
+    draftLight.intensity = 1.4;
+  }
   const sign = new THREE.Mesh(
     new THREE.BoxGeometry(0.62, 0.23, 0.06),
     [frameMat, frameMat, frameMat, frameMat, new THREE.MeshBasicMaterial({ map: toTexture(signCanvas('LOBBY')), fog: false }), frameMat],
@@ -752,7 +773,7 @@ function run(renderer) {
   sign.position.set(0, 2.45, 0.05);
   endGroup.add(sign);
   scene.add(endGroup);
-  const allDoors = [...sideDoors, lobbyDoor];
+  const allDoors = [...sideDoors, lobbyDoor, downDoor];
 
   // ---------- the water heater ----------
   const heater = new THREE.Group();
@@ -866,6 +887,14 @@ function run(renderer) {
   let lastMoveAt = performance.now();
   let idleDark = false;
   let idleCount = 0;
+  let draftSaid = false;       // once per visit
+  let colderSaid = false;      // once per visit, on the way to the draft
+  let sensorGaveUp = false;    // after the draft, the lights stay out near the end of the hall
+  // standing in the dark this long, at the end, is the thing. someone who has found it before
+  // already knows; the basement doesn't make them wait the whole way twice.
+  const DUST_OK = !!(window.CIZOLE_DUST && window.CIZOLE_DUST.ok);
+  const DRAFT_MS = DUST_OK && window.CIZOLE_DUST.has('basement.dark') ? 3000 : 14000;
+  const COLDER_MS = 6000;
 
   // ---------- the hallway grows ----------
   let extensions = 0;
@@ -876,6 +905,7 @@ function run(renderer) {
       endZ -= EXTEND_BY;
       endGroup.position.z = endZ;
       lobbyDoor.cz = endZ;
+      downDoor.cz = endZ;
       extensions++;
       extending = false;
       say(extensions === 1 ? 'was it always this long?' : 'it was not always this long.');
@@ -1021,7 +1051,7 @@ function run(renderer) {
     door.target = 1;
     creakSound();
     saveSpot(); // the basement puts you back in front of this door when you return
-    say(`${door.n} · ${door.name}`);
+    say(door.down ? (DUST_B.noPlate || '') : `${door.n} · ${door.name}`);
     setTimeout(() => {
       fade.style.background = door.glow;
       fade.classList.add('on');
@@ -1047,6 +1077,9 @@ function run(renderer) {
     } else if (door.defunct) {
       b.textContent = door.n;
       tail.textContent = ` · ${door.name} · closed`;
+    } else if (door.down) {
+      b.textContent = '(down)';
+      tail.textContent = ` · ${coarse ? 'tap' : 'press e'}`;
     } else {
       b.textContent = door.n;
       tail.textContent = ` · ${door.name} · ${verb}`;
@@ -1063,6 +1096,7 @@ function run(renderer) {
     let best = null;
     let bestScore = -Infinity;
     for (const door of allDoors) {
+      if (door.group.visible === false) continue;
       const dx = door.cx - player.x;
       const dz = door.cz - player.z;
       const dist = Math.hypot(dx, dz);
@@ -1228,6 +1262,26 @@ function run(renderer) {
   const projScreen = new THREE.Matrix4();
   const fwd = new THREE.Vector3();
 
+  // most people end up with their nose on the lobby door, where the other one is out of sight.
+  // so the draft turns your head: a step back, a look toward it. touching anything stops it.
+  let nudge = null;
+  function startNudge() {
+    const x = Math.max(player.x, 0);
+    const z = Math.max(player.z, endZ + 2.5);
+    const aim = Math.atan2(x + 0.75, z - endZ);               // between the two doors, mostly at the new one
+    const turn = Math.atan2(Math.sin(aim - player.yaw), Math.cos(aim - player.yaw));
+    nudge = { t: 0, dur: reduceMotion ? 0.01 : 3.2, x0: player.x, z0: player.z, yaw0: player.yaw, pitch0: player.pitch, x, z, turn, yaw: player.yaw, pitch: player.pitch };
+  }
+  function drift(dt, input) {
+    if (input || leaving || player.yaw !== nudge.yaw || player.pitch !== nudge.pitch) { nudge = null; return; }
+    nudge.t = Math.min(1, nudge.t + dt / nudge.dur);
+    const e = nudge.t * nudge.t * (3 - 2 * nudge.t);
+    [player.x, player.z] = collide(nudge.x0 + (nudge.x - nudge.x0) * e, nudge.z0 + (nudge.z - nudge.z0) * e);
+    player.yaw = nudge.yaw = nudge.yaw0 + nudge.turn * e;
+    player.pitch = nudge.pitch = nudge.pitch0 + (-0.1 - nudge.pitch0) * e;
+    if (nudge.t >= 1) nudge = null;
+  }
+
   function update(dt, now) {
     // walking
     let f = 0;
@@ -1254,6 +1308,7 @@ function run(renderer) {
     player.vx += (tvx - player.vx) * k;
     player.vz += (tvz - player.vz) * k;
     [player.x, player.z] = collide(player.x + player.vx * dt, player.z + player.vz * dt);
+    if (nudge) drift(dt, f || s || turn);
     const moving = Math.hypot(player.vx, player.vz) > 0.25;
     if (moving) {
       lastMoveAt = now;
@@ -1265,17 +1320,36 @@ function run(renderer) {
     camera.rotation.set(player.pitch, player.yaw, 0);
     camera.updateMatrixWorld();
 
-    // the motion sensor
+    // the motion sensor. everywhere else it wants you to move. at the very end of the hall it doesn't
+    // (where the visit can be remembered; without that, this stays the basement upstairs knows).
+    const atEnd = DUST_OK && extensions === MAX_EXTENSIONS && player.z < endZ + 8;
     if (!idleDark && !leaving && now - lastMoveAt > IDLE_MS) {
       idleDark = true;
       idleCount++;
       setPower(false);
-      say(idleCount === 1
-        ? 'the lights are on a motion sensor. it doesn\'t think you\'re moving.'
+      say(atEnd && DUST_B.endDark ? DUST_B.endDark
+        : idleCount === 1 ? 'the lights are on a motion sensor. it doesn\'t think you\'re moving.'
         : pick(['the lights went out. move a little.', 'motion sensor. wave or something.']));
-    } else if (idleDark && moving) {
+    } else if (idleDark && moving && !(sensorGaveUp && player.z < endZ + 8)) {
       idleDark = false;
       setPower(true);
+    }
+    // stand in the dark at the end of the hall long enough and the basement admits there's more of it.
+    // on the way there, it gets cold.
+    const stillFor = now - lastMoveAt - IDLE_MS;
+    if (idleDark && atEnd && !draftSaid && !colderSaid && !leaving && DRAFT_MS > COLDER_MS && stillFor > COLDER_MS && DUST_B.colder) {
+      colderSaid = true;
+      say(DUST_B.colder, 5000);
+    }
+    if (idleDark && atEnd && !draftSaid && !leaving && stillFor > DRAFT_MS) {
+      draftSaid = true;
+      window.CIZOLE_DUST.reach('basement.dark');
+      nextSigh = now + rnd(45000, 90000);
+      sighT = 1.8;
+      sighSound();
+      say(DUST_B.draft || '', 5000);
+      revealDown();
+      startNudge();
     }
 
     // the hallway grows, a little, twice
@@ -1434,6 +1508,8 @@ function run(renderer) {
 }
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

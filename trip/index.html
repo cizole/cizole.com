@@ -214,7 +214,10 @@ setTimeout(hideHint, 6000);
       let text;
       if (stared > 90 && Math.random() < Math.min(0.8, (stared - 90) / 240)) {
         text = LATER[j++ % LATER.length];
-        if (stared > 240 && j % 4 === 0) text = `${Math.floor(stared / 60)} minutes. the mountain is still out there`;
+        if (stared > 240 && j % 4 === 0) {
+          text = `${Math.floor(stared / 60)} minutes. the mountain is still out there`;
+          if (window.CIZOLE_DUST) window.CIZOLE_DUST.reach('trip.mountain');
+        }
       } else {
         i = (i + 1) % PHRASES.length;
         text = PHRASES[i];
@@ -423,6 +426,8 @@ const drone = (() => {
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

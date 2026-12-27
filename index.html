@@ -128,6 +128,8 @@
   <footer>more rooms are being dug.</footer>
 </main>
 <script src="assets/rooms.js"></script>
+<script src="assets/dust-data.js"></script>
+<script src="assets/dust.js"></script>
 <script>
 // The room list comes from assets/rooms.js, the same list every room's menu uses.
 (() => {
@@ -346,6 +348,7 @@
     "you've been here before. the eyes remember.",
     'there is no room 023.',
   ];
+  const dust = window.CIZOLE_DUST;
   const tag = document.getElementById('tagline');
   let idx = Math.floor(Math.random() * LINES.length);
   let typing;
@@ -382,7 +385,17 @@
     type(LINES[idx]);
   });
   const hour = new Date().getHours();
-  type(hour >= 2 && hour < 5 ? "it's late. the rooms are still open. they don't sleep either." : Math.random() < 0.03 ? pick(RARE) : LINES[idx]);
+  let first = hour >= 2 && hour < 5 ? "it's late. the rooms are still open. they don't sleep either." : Math.random() < 0.03 ? pick(RARE) : LINES[idx];
+  // back from outside: once. then, at depth, one more rare line in the pool.
+  if (dust && dust.flag('o') && !dust.seen('lobby.back')) {
+    dust.echo('lobby.back', 0, () => { first = dust.data.lobbyBack[dust.flag('ow') === 'snow' ? 'snow' : 'other']; });
+  }
+  // let out of the backrooms, and the basement's own door not found yet: once, a word about it
+  if (dust && dust.data.lobbyBackrooms && dust.has('backrooms.exit') && !dust.has('basement.dark') && !dust.seen('lobby.backrooms')) {
+    dust.echo('lobby.backrooms', 0, () => { first = dust.data.lobbyBackrooms; });
+  }
+  if (dust) dust.echo('lobby.easier', 2, () => RARE.push(dust.data.echoes['lobby.easier']));
+  type(first);
 })();
 </script>
 <script src="assets/away.js"></script>

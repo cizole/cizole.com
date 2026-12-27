@@ -289,6 +289,7 @@
   }
   function render() {
     countEl.textContent = found.length;
+    if (found.length >= 20 && window.CIZOLE_DUST) window.CIZOLE_DUST.reach('nothing.twenty');
     tally.hidden = found.length === 0;
     if (found.length) hint.hidden = true;
     if (found.length >= TOTAL) finale();
@@ -304,6 +305,8 @@
     tally.textContent = "that's everything.";
   }
   render();
+  // the shared scripts load after this one; a visitor who already had twenty gets credit on arrival
+  document.addEventListener('DOMContentLoaded', () => { if (found.length >= 20 && window.CIZOLE_DUST) window.CIZOLE_DUST.reach('nothing.twenty'); });
   setTimeout(() => { if (!found.length) hint.hidden = false; }, 180000);
 
   // ---------- the word: position ----------
@@ -663,6 +666,8 @@
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

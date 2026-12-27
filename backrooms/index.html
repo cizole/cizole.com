@@ -1126,6 +1126,7 @@ function run(renderer) {
     keys.clear();
     if (locked()) document.exitPointerLock();
     store.set(KEY_ROOMS, String(lifetime + visited.size));
+    if (window.CIZOLE_DUST) window.CIZOLE_DUST.reach('backrooms.exit');
     say('you stopped looking for the way out. that was the way out.', 5000);
     setTimeout(() => (window.CIZOLE_GO ? window.CIZOLE_GO('../') : location.assign('../')), 900);
   }
@@ -1357,6 +1358,8 @@ function run(renderer) {
 }
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

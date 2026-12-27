@@ -51,6 +51,12 @@
   window.CIZOLE_ROOMS = ROOMS;
   window.CIZOLE_ALL_ROOMS = ALL;
 
+  // every link this file writes is rooted at the site, so a page nested deeper than the
+  // rooms (there are a couple) still gets working links. the root is wherever this file is, up one.
+  const ROOT = (() => {
+    try { return new URL('../', document.currentScript.src).href; } catch (err) { return '../'; }
+  })();
+
   // which room is this? /eyes/ or /eyes/index.html -> "eyes"
   const parts = location.pathname.split('/').filter(Boolean);
   if (parts.length && /\.html?$/.test(parts[parts.length - 1])) parts.pop();
@@ -87,7 +93,7 @@
     const bits = url.pathname.split('/').filter(Boolean);
     if (bits.length && /\.html?$/.test(bits[bits.length - 1])) bits.pop();
     const r = ALL.find(x => x.slug === bits[bits.length - 1]);
-    return r ? `→ ${r.n} · ${r.name}` : bits.length ? '' : '→ lobby';
+    return r ? `→ ${r.n} · ${r.name}` : bits.length ? ((window.CIZOLE_DUST && window.CIZOLE_DUST.label(url)) || '') : '→ lobby';
   }
   function go(href, label) {
     if (going) return;
@@ -120,7 +126,7 @@
   try { from = new URL(document.referrer || 'about:blank', location.href).pathname; } catch (err) { /* odd referrer */ }
   if (/\/basement\/?$/.test(from) && slug !== 'basement') {
     lobbyLink.textContent = '← basement';
-    lobbyLink.href = '../basement/';
+    lobbyLink.href = `${ROOT}basement/`;
   }
 
   // ---------- the "rooms" menu ----------
@@ -144,7 +150,7 @@
     const item = document.createElement(linked ? 'a' : 'span');
     item.className = 'rooms-item' + (i === here ? ' here' : '') + (r.defunct ? ' defunct' : '') + (visited.includes(r.slug) ? ' seen' : '');
     if (i === here) item.setAttribute('aria-current', 'page');
-    if (linked) item.href = `../${r.slug}/`;
+    if (linked) item.href = `${ROOT}${r.slug}/`;
     if (r.defunct) item.title = r.defunct;
     const num = document.createElement('span');
     num.className = 'rooms-num';
@@ -178,9 +184,9 @@
   const next = here >= 0 ? open(here, 1) : null;
   if (prev && next) {
     foot.append(
-      link(`../${prev.slug}/`, `← ${prev.n} ${prev.name}`),
-      link('../', 'lobby'),
-      link(`../${next.slug}/`, `${next.n} ${next.name} →`),
+      link(`${ROOT}${prev.slug}/`, `← ${prev.n} ${prev.name}`),
+      link(ROOT, 'lobby'),
+      link(`${ROOT}${next.slug}/`, `${next.n} ${next.name} →`),
     );
     const keys = document.createElement('div');
     keys.className = 'rooms-keys';
@@ -191,7 +197,7 @@
       const edge = (r, side) => {
         const a = document.createElement('a');
         a.className = 'edge ' + side;
-        a.href = `../${r.slug}/`;
+        a.href = `${ROOT}${r.slug}/`;
         a.textContent = side === 'left' ? `← ${r.n} ${r.name}` : `${r.n} ${r.name} →`;
         document.body.appendChild(a);
         return a;
@@ -217,11 +223,11 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (e.key === '<') location.href = `../${prev.slug}/`;
-      else if (e.key === '>') location.href = `../${next.slug}/`;
+      if (e.key === '<') location.href = `${ROOT}${prev.slug}/`;
+      else if (e.key === '>') location.href = `${ROOT}${next.slug}/`;
     });
   } else {
-    foot.append(link('../', 'lobby'));
+    foot.append(link(ROOT, 'lobby'));
   }
   panel.append(grid, foot);
   document.body.append(btn, panel);

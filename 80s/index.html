@@ -2064,6 +2064,10 @@ function createBasic(io) {
           emit('loaded', key);
         } else {
           f.text.forEach(println);
+          if (key === 'DO NOT OPEN') {
+            const dust = window.CIZOLE_DUST;
+            if (dust && dust.echo('80s.file', 3, () => {})) { println(''); dust.data.echoes['80s.file'].forEach(println); }
+          }
           finish();
           if (f.event) emit(f.event);
         }
@@ -3987,6 +3991,8 @@ function createBasic(io) {
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

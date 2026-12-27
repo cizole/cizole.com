@@ -640,6 +640,10 @@
 
       <button class="obj whiteboard" type="button" data-obj="whiteboard" aria-label="whiteboard">
         <svg viewBox="0 0 220 100" aria-hidden="true">
+          <g id="wb-4" class="wb-layer" opacity="0" stroke="#6f7a8c" fill="none" stroke-width="1.4" stroke-linejoin="round">
+            <path d="M40 78 L78 34 L96 52 L122 26 L160 78 Z"/>
+            <path d="M68 46 L78 34 L86 44 M114 36 L122 26 L130 38" stroke-dasharray="2 2"/>
+          </g>
           <g id="wb-3" class="wb-layer" opacity="0" stroke="#2f5fa7" fill="none" stroke-width="1.6">
             <ellipse cx="110" cy="52" rx="34" ry="18"/>
             <text x="110" y="57" fill="#2f5fa7" stroke="none" font-size="15" text-anchor="middle" font-family="Permanent Marker, cursive">q3</text>
@@ -1189,6 +1193,8 @@
   const wb1 = $('#wb-1');
   const wb2 = $('#wb-2');
   const wb3 = $('#wb-3');
+  const wb4 = $('#wb-4');
+  let mountainShown = false;
   function eraseSome() {
     erased++;
     wb1.setAttribute('opacity', String(Math.max(0, 1 - erased * 0.34)));
@@ -1202,6 +1208,11 @@
     if (erased === 3) return '"growth (?)" and "us". that was somebody\'s whole plan.';
     if (erased === 4) return 'under that one there is a third diagram. it\'s the word "q3". circled.';
     if (erased === 5) return 'q3. circled. that\'s the bottom. that\'s the original plan.';
+    const dust = window.CIZOLE_DUST;
+    if (erased >= 6 && !mountainShown && dust && dust.echo('office.mountain', 2, () => wb4.setAttribute('opacity', '0.6'))) {
+      mountainShown = true;
+      return dust.data.echoes['office.mountain'];
+    }
     return pick(['there is nothing under q3. q3 is load-bearing.', 'you keep erasing. q3 stays.', 'the board is clean now. except q3.']);
   }
 
@@ -1305,6 +1316,8 @@
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

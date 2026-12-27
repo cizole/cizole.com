@@ -29,8 +29,10 @@
   const BLINK = faviconSvg('#c8ff3d', '#0e0d0b', '<rect x="13.6" y="15" width="7.4" height="2.2" rx="1.1" fill="FG"/>');
   const icon = document.querySelector('link[rel="icon"]');
   const iconHref = icon ? icon.getAttribute('href') : null;
+  // a page can ask to be left alone: nothing changes while you're away. events still fire.
+  const quiet = document.documentElement.hasAttribute('data-quiet');
 
-  if (icon && iconHref && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!quiet && icon && iconHref && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     (function blinkLater() {
       setTimeout(() => {
         if (!document.hidden) {
@@ -53,22 +55,26 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (!OURS.has(document.title)) baseTitle = document.title;
       leftAt = Date.now();
-      clearTimeout(timer);
-      timer = setTimeout(() => cycle(Math.floor(Math.random() * LINES.length)), 1200);
-      if (icon) icon.setAttribute('href', LOOKING_AWAY);
+      if (!quiet) {
+        if (!OURS.has(document.title)) baseTitle = document.title;
+        clearTimeout(timer);
+        timer = setTimeout(() => cycle(Math.floor(Math.random() * LINES.length)), 1200);
+        if (icon) icon.setAttribute('href', LOOKING_AWAY);
+      }
       window.dispatchEvent(new CustomEvent('cizole:leave'));
     } else if (leftAt) {
-      clearTimeout(timer);
       const awayMs = Date.now() - leftAt;
       leftAt = 0;
-      if (icon && iconHref) icon.setAttribute('href', iconHref);
-      if (awayMs > 4000) {
-        document.title = BACK;
-        timer = setTimeout(() => { document.title = baseTitle; }, 2500);
-      } else {
-        document.title = baseTitle;
+      if (!quiet) {
+        clearTimeout(timer);
+        if (icon && iconHref) icon.setAttribute('href', iconHref);
+        if (awayMs > 4000) {
+          document.title = BACK;
+          timer = setTimeout(() => { document.title = baseTitle; }, 2500);
+        } else {
+          document.title = baseTitle;
+        }
       }
       window.dispatchEvent(new CustomEvent('cizole:return', { detail: { awayMs } }));
     }

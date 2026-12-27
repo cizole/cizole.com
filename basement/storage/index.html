@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>storage · cizole</title>
+<link rel="icon" href="../../favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/site.css">
+<style>
+  .page { --w: max(300px, min(calc(100vw - 32px), calc((100dvh - 170px) * 1.6), 1100px)); padding: 56px 16px 24px; }
+  .stage-wrap { width: var(--w); margin: 0 auto; }
+  .stage {
+    position: relative;
+    width: var(--w);
+    height: calc(var(--w) / 1.6);
+    overflow: hidden;
+    border-radius: 10px;
+    background: #2a2825;
+    container-type: size;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none; /* the boxes are the point */
+  }
+
+  /* ---------- the room ---------- */
+  .wall {
+    position: absolute;
+    inset: 0 0 26% 0;
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 0.25cqw, transparent 0.25cqw 6cqw),
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 0.25cqw, transparent 0.25cqw 12cqw),
+      linear-gradient(#6d675c, #57524a);
+  }
+  .floor {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 26%;
+    background: linear-gradient(#4a4642, #33302c);
+    box-shadow: inset 0 0.6cqw 1cqw rgba(0, 0, 0, 0.35);
+  }
+  .floor::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0.25cqw; background: #26241f; }
+
+  /* one bulb on a cord. it hangs in front of the stacks; so does the sign, where management could reach.
+     none of them get in the way of a hand reaching for a box. */
+  .cord, .bulb, .sign { pointer-events: none; }
+  .cord { position: absolute; left: 50%; top: 0; z-index: 8; width: 0.25cqw; height: 9%; background: #1a1917; }
+  .bulb {
+    position: absolute;
+    left: 50%;
+    top: 9%;
+    z-index: 8;
+    width: 2.6cqw;
+    height: 3.4cqw;
+    transform: translateX(-50%);
+    border-radius: 50% 50% 48% 48%;
+    background: radial-gradient(circle at 50% 40%, #fff6d8, #f2d58a 55%, #b99a4e);
+    box-shadow: 0 0 2cqw 0.6cqw rgba(255, 230, 160, 0.35), 0 0 12cqw 4cqw rgba(255, 220, 140, 0.12);
+  }
+  .bulb::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -0.9cqw;
+    width: 1.2cqw;
+    height: 1cqw;
+    transform: translateX(-50%);
+    border-radius: 0.2cqw 0.2cqw 0 0;
+    background: #8a8378;
+  }
+  /* the light doesn't reach the corners */
+  .shade {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 18%, transparent 20%, rgba(0, 0, 0, 0.42) 75%, rgba(0, 0, 0, 0.68));
+  }
+
+  /* the stairs up, on the left */
+  .stairs {
+    position: absolute;
+    left: 2%;
+    top: 6%;
+    width: 13%;
+    height: 68%;
+    border: 0.5cqw solid #3b3731;
+    border-bottom: 0;
+    background: linear-gradient(#121110, #1f1d1a);
+  }
+  .stairs i { position: absolute; left: 0; right: 0; height: 0.35cqw; background: #4e4840; }
+  .stairs i:nth-child(1) { top: 30%; opacity: 0.35; }
+  .stairs i:nth-child(2) { top: 42%; opacity: 0.5; }
+  .stairs i:nth-child(3) { top: 53%; opacity: 0.65; }
+  .stairs i:nth-child(4) { top: 63%; opacity: 0.8; }
+  .stairs i:nth-child(5) { top: 72%; }
+  .stairs i:nth-child(6) { top: 80%; }
+  .up { position: absolute; left: 2%; top: 6%; width: 13%; height: 68%; z-index: 6; border-radius: 0.3cqw; }
+  .up:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+  .up-sign {
+    position: absolute;
+    left: 4%;
+    top: 1.2%;
+    padding: 0.2cqw 0.6cqw;
+    background: #1e1c19;
+    color: #a9a393;
+    font: 0.85cqw "Space Mono", monospace;
+    font-size: max(0.85cqw, 8px);
+    letter-spacing: 0.1em;
+  }
+
+  /* management's sign */
+  .sign {
+    position: absolute;
+    right: 1.5%;
+    top: 2%;
+    z-index: 8;
+    width: 15%;
+    padding: 0.6cqw 0.8cqw;
+    background: #e8e3d4;
+    color: #1d1b17;
+    font: 700 0.95cqw/1.3 "Space Mono", monospace;
+    font-size: max(0.95cqw, 8px);
+    letter-spacing: 0.06em;
+    transform: rotate(-1.5deg);
+    box-shadow: 0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.5);
+  }
+  .sign b { display: block; margin-bottom: 0.3cqw; font-size: max(1.1cqw, 9px); }
+  /* the type has a floor, so on a small screen the paper gets wider instead of longer, and stays off the boxes */
+  @container (max-width: 700px) { .sign { width: 40%; letter-spacing: 0; line-height: 1.2; } }
+
+  /* the back door, on the far wall, behind the boxes */
+  .door {
+    position: absolute;
+    bottom: 12%;
+    z-index: 1;
+    padding: 0;
+    border: 0.45cqw solid #3a3733;
+    border-bottom: 0;
+    border-radius: 0.3cqw 0.3cqw 0 0;
+    background: linear-gradient(#6f6a60, #5c574f);
+    opacity: 0;
+    transition: opacity 0.8s;
+    cursor: default;
+  }
+  .door::after {
+    content: "";
+    position: absolute;
+    left: -0.45cqw;
+    right: -0.45cqw;
+    bottom: -0.3cqw;
+    height: 0.5cqw;
+    background: #e9f3ff;
+    box-shadow: 0 0 2cqw 0.8cqw rgba(214, 236, 255, 0.55), 0 0 7cqw 2cqw rgba(214, 236, 255, 0.25);
+  }
+  .door .knob { position: absolute; right: 12%; top: 52%; width: 0.9cqw; height: 0.9cqw; border-radius: 50%; background: #b08d3a; }
+  .door .label {
+    position: absolute;
+    left: 50%;
+    top: 14%;
+    padding: 0.2cqw 0.6cqw;
+    background: #e8d9a8;
+    color: #1b1b1b;
+    font: 0.9cqw "Permanent Marker", cursive;
+    font-size: max(0.9cqw, 8px);
+    white-space: nowrap;
+    transform: translateX(-50%) rotate(-2deg);
+    opacity: 0;
+    transition: opacity 0.8s;
+  }
+  .door.sliver, .door.open { opacity: 1; }
+  .door.open { cursor: pointer; }
+  /* the draft: cold light on the floor, coming out from under the pile. once the door is clear the
+     door's own light takes over. */
+  .leak {
+    position: absolute;
+    bottom: 4%;
+    height: 8.6%;
+    z-index: 4;
+    pointer-events: none;
+    background: radial-gradient(ellipse 60% 100% at 50% 0%, rgba(214, 236, 255, 0.62), rgba(214, 236, 255, 0.2) 55%, transparent 80%);
+    animation: draft 4.5s ease-in-out infinite;
+    transition: opacity 0.8s;
+  }
+  .leak.gone { opacity: 0; animation: none; }
+  @keyframes draft { 50% { opacity: 0.65; } }
+  .door.open .label { opacity: 1; }
+  .door:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+
+  /* ---------- boxes ---------- */
+  .box {
+    position: absolute;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    padding: 0.3cqw 0.4cqw;
+    border: 0;
+    border-radius: 0.25cqw;
+    background: linear-gradient(#c9a470, #b58d5a 30%, #a67f4f);
+    box-shadow: inset 0 0.35cqw 0 rgba(255, 255, 255, 0.18), inset 0 -0.35cqw 0 rgba(0, 0, 0, 0.18), 0 0.4cqw 0.8cqw rgba(0, 0, 0, 0.45);
+    color: #2b2217;
+    font: 1.15cqw/1.1 "Permanent Marker", cursive;
+    font-size: max(1.15cqw, 8px);
+    text-align: center;
+    overflow: hidden;
+    cursor: grab;
+    transition: left 0.25s, bottom 0.25s, width 0.25s;
+  }
+  .box::before { content: ""; position: absolute; left: 50%; top: 0; width: 0.2cqw; height: 28%; background: rgba(0, 0, 0, 0.25); }
+  .box span { position: relative; }
+  .box.taped { color: #7a1f1f; }
+  .box.taped::after {
+    content: "";
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    top: 6%;
+    height: 1.1cqw;
+    background: repeating-linear-gradient(45deg, #e2c23a 0 1cqw, #b89020 1cqw 2cqw);
+    transform: rotate(-4deg);
+    opacity: 0.9;
+  }
+  .box.small { font-size: max(0.95cqw, 7px); }
+  .box.lift { z-index: 60; cursor: grabbing; transition: none; box-shadow: 0 1.6cqw 2.4cqw rgba(0, 0, 0, 0.6); }
+  .box:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+
+  .caption { width: var(--w); max-width: 100%; min-height: 1.5em; margin: 12px auto 0; font-size: 15px; transition: opacity 0.25s; }
+  .caption.fade { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .box, .door, .door .label, .leak { transition: none; }
+    .leak { animation: none; }
+  }
+</style>
+</head>
+<body>
+<a class="lobby-link" href="../../">&larr; lobby</a>
+
+<main class="page">
+  <div class="stage-wrap">
+    <div class="stage" id="stage">
+      <div class="wall"></div>
+      <div class="floor"></div>
+      <div class="cord"></div>
+      <div class="bulb"></div>
+      <div class="stairs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <a class="up" href="../" aria-label="the stairs up, to the basement"></a>
+      <span class="up-sign" aria-hidden="true">&uarr; B1</span>
+      <div class="sign" id="sign"></div>
+      <button class="door" id="door" type="button" disabled aria-hidden="true" aria-label="the back door"><span class="knob"></span><span class="label" id="door-label"></span></button>
+      <div class="leak" id="leak" aria-hidden="true"></div>
+      <div id="boxes"></div>
+      <div class="shade"></div>
+    </div>
+  </div>
+  <p class="caption" id="caption" role="status"></p>
+</main>
+
+<!-- the shared scripts come first here, unlike in a room: this page needs the room list to build its boxes -->
+<script src="../../assets/rooms.js"></script>
+<script src="../../assets/dust-data.js"></script>
+<script src="../../assets/dust.js"></script>
+<script src="../../assets/away.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const stage = $('#stage');
+  const boxesEl = $('#boxes');
+  const door = $('#door');
+  const captionEl = $('#caption');
+  const dust = window.CIZOLE_DUST;
+  const D = (window.CIZOLE_DUST_DATA || {}).storage || {};
+  const KEY = 'cizole.storage';
+
+  // ---------- geometry, in percent of the stage ----------
+  const LEFT = 17;                                  // the stairs and the sign are left of this
+  const COLS = innerWidth < 480 ? 7 : 8;
+  const COLW = (100 - LEFT - 1) / COLS;
+  const FLOOR_LINE = 12;                            // boxes stand on this line, a little into the floor
+  const DOOR_COLS = [3, 4];
+  const DOOR_STACKS = 5;                            // the door hides behind this many in each of those columns
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (err) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (err) { /* storage off: the boxes forget */ } },
+  };
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- caption ----------
+  let captionTimer;
+  let saidAt = 0;
+  function say(text) {
+    saidAt = performance.now();
+    clearTimeout(captionTimer);
+    captionEl.classList.add('fade');
+    captionTimer = setTimeout(() => {
+      captionEl.textContent = text;
+      captionEl.classList.remove('fade');
+    }, 200);
+  }
+
+  // ---------- the sign ----------
+  (D.sign || []).forEach((line, i) => {
+    const el = document.createElement(i ? 'span' : 'b');
+    el.textContent = line;
+    if (i > 1) $('#sign').appendChild(document.createElement('br'));
+    $('#sign').appendChild(el);
+  });
+  $('#door-label').textContent = D.door || '';
+
+  // ---------- the boxes: one per room upstairs, plus the personal ones ----------
+  const all = window.CIZOLE_ALL_ROOMS || [];
+  const open = window.CIZOLE_ROOMS || [];
+  const RB = D.roomBox || {};
+  const boxes = [];
+  for (const r of all) {
+    const id = 'room-' + r.slug;
+    if (r.hidden && !open.includes(r)) boxes.push({ id, label: '', line: RB.unlabeled || '' });
+    else if (r.defunct) boxes.push({ id, label: RB.taped || '', taped: true, line: RB.tapedLine || '' });
+    else boxes.push({ id, label: r.name, line: (RB.line || '{name}').replace('{name}', r.name) });
+  }
+  for (const p of D.personal || []) boxes.push({ id: p.id, label: p.label, line: p.line, small: p.id === 'mine' });
+  const byId = new Map(boxes.map(b => [b.id, b]));
+  // more rooms upstairs, taller stacks down here. the columns beside the door have to be able to
+  // hold every box, or the door could never be cleared.
+  const MAX_STACK = Math.max(6, Math.ceil(boxes.length / (COLS - DOOR_COLS.length)) + 1);
+  const BOXH = Math.min(11, 84 / MAX_STACK);
+
+  // ---------- memory ----------
+  let saved = { pos: {}, moves: 0, cleared: false, said: [] };
+  try {
+    const v = JSON.parse(store.get(KEY) || 'null');
+    if (v && typeof v === 'object') {
+      saved = {
+        pos: v.pos && typeof v.pos === 'object' ? v.pos : {},
+        moves: Number.isFinite(v.moves) ? v.moves : 0,
+        cleared: !!v.cleared,
+        said: Array.isArray(v.said) ? v.said : [],
+      };
+    }
+  } catch (err) { /* fresh */ }
+  const cols = Array.from({ length: COLS }, () => []);   // box ids, bottom to top
+  function persist() {
+    saved.pos = {};
+    cols.forEach((col, c) => col.forEach((id, s) => { saved.pos[id] = [c, s]; }));
+    store.set(KEY, JSON.stringify(saved));
+  }
+  function saidOnce(key) {
+    if (saved.said.includes(key)) return true;
+    saved.said.push(key);
+    return false;
+  }
+
+  // ---------- layout ----------
+  const shortest = () => { let c = 0; for (let i = 1; i < COLS; i++) if (cols[i].length < cols[c].length) c = i; return c; };
+  const NON_DOOR = Array.from({ length: COLS }, (_, i) => i).filter(i => !DOOR_COLS.includes(i));
+  const shortestBesideDoor = () => NON_DOOR.reduce((a, b) => (cols[b].length < cols[a].length ? b : a));
+  function seedLayout() {
+    const rnd = mulberry32(boxes.length * 7919 + COLS);
+    const order = boxes.filter(b => b.id !== 'mine');
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    if (byId.has('mine')) cols[DOOR_COLS[1]].push('mine');   // under everything
+    let k = 0;
+    // the door's columns fill first, four high, so the way out starts behind a dozen boxes
+    for (let s = 0; s < DOOR_STACKS; s++) for (const c of DOOR_COLS) if (cols[c].length <= s && k < order.length) cols[c].push(order[k++].id);
+    while (k < order.length) cols[shortest()].push(order[k++].id);
+  }
+  function restoreLayout() {
+    const placed = Object.entries(saved.pos)
+      .filter(([id, p]) => byId.has(id) && Array.isArray(p) && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < COLS)
+      .sort((a, b) => a[1][1] - b[1][1]);
+    for (const [id, [c]] of placed) if (!cols[c].includes(id)) cols[c].push(id);
+    // a room added since you were last here goes beside the door, never back in front of it
+    for (const b of boxes) if (!cols.some(c => c.includes(b.id))) cols[shortestBesideDoor()].push(b.id);
+  }
+  // a saved record this page doesn't understand must never take the room down: start over instead
+  try {
+    if (Object.keys(saved.pos).length) restoreLayout(); else seedLayout();
+  } catch (err) {
+    cols.forEach(c => { c.length = 0; });
+    seedLayout();
+  }
+
+  // ---------- elements ----------
+  const els = new Map();
+  for (const b of boxes) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'box' + (b.taped ? ' taped' : '') + (b.small ? ' small' : '');
+    el.dataset.id = b.id;
+    el.setAttribute('aria-label', (b.label || 'an unlabeled box') + '. a box.');
+    const span = document.createElement('span');
+    span.textContent = b.label;
+    el.appendChild(span);
+    boxesEl.appendChild(el);
+    els.set(b.id, el);
+  }
+  const dl = LEFT + DOOR_COLS[0] * COLW + COLW * 0.4;
+  door.style.left = dl + '%';
+  door.style.width = COLW * (DOOR_COLS.length - 0.8) + '%';
+  door.style.height = BOXH * (DOOR_STACKS - 0.4) + '%';
+  const leak = $('#leak');
+  leak.style.left = (LEFT + DOOR_COLS[0] * COLW - COLW * 0.3) + '%';
+  leak.style.width = COLW * (DOOR_COLS.length + 0.6) + '%';
+
+  function place(speak = true) {
+    // the small box is only small where a column is wide enough that it still makes a decent target
+    const shrink = stage.clientWidth * COLW / 100 >= 60 ? 0.6 : 1;
+    cols.forEach((col, c) => col.forEach((id, s) => {
+      const el = els.get(id);
+      const w = COLW - 0.7;
+      const small = byId.get(id).small;
+      el.style.left = (LEFT + c * COLW + 0.35 + (small ? w * (1 - shrink) / 2 : 0)) + '%';
+      el.style.width = (small ? w * shrink : w) + '%';
+      el.style.bottom = (FLOOR_LINE + s * BOXH) + '%';
+      el.style.height = (BOXH - 0.5) + '%';
+    }));
+    return checkDoor(speak);
+  }
+
+  // ---------- the back door ----------
+  function covering() {
+    let n = 0;
+    for (const c of DOOR_COLS) n += Math.min(DOOR_STACKS, cols[c].length);
+    return n;
+  }
+  // speak: only a drop talks. the first layout of a visit is laid out quietly, so the wall
+  // line isn't spent on a reload and then buried under the intro.
+  function checkDoor(speak) {
+    const n = covering();
+    door.classList.toggle('sliver', n > 0 && n <= 3);
+    door.classList.toggle('open', n === 0);
+    leak.classList.toggle('gone', n === 0);
+    door.disabled = n !== 0;
+    door.setAttribute('aria-hidden', n !== 0 ? 'true' : 'false');   // not a door until it's a door
+    let spoke = false;
+    if (speak && n > 0 && n <= 3 && !saidOnce('wall')) { say(D.wall || ''); spoke = true; }
+    if (n === 0 && !saved.cleared) {
+      saved.cleared = true;
+      if (dust) dust.reach('storage.cleared');
+    }
+    return spoke;
+  }
+  door.addEventListener('click', () => {
+    if (door.disabled) return;
+    const href = '../../outside/';
+    if (window.CIZOLE_GO) window.CIZOLE_GO(href); else location.assign(href);
+  });
+
+  // ---------- moving things ----------
+  function dropAt(id, xPct) {
+    if (xPct < LEFT) { say(D.stairs || ''); return; }
+    const to = Math.max(0, Math.min(COLS - 1, Math.floor((xPct - LEFT) / COLW)));
+    const from = cols.findIndex(c => c.includes(id));
+    if (to === from && cols[from][cols[from].length - 1] === id) return;   // put back where it was
+    const room = cols[to].length - (to === from ? 1 : 0);
+    if (room >= MAX_STACK) { say(D.ceiling || ''); return; }
+    cols[from].splice(cols[from].indexOf(id), 1);                            // the ones above it settle
+    cols[to].push(id);
+    saved.moves++;
+    const wallSpoke = place();                                               // the wall, if it has something to say, goes first
+    const m = (D.milestones || {})[saved.moves];
+    if (m && !wallSpoke) say(m);
+    persist();
+  }
+
+  let drag = null;
+  let justDragged = false;
+  stage.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.box');
+    if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    drag = { id: el.dataset.id, el, sx: e.clientX, sy: e.clientY, moved: false, r: stage.getBoundingClientRect(), pointerId: e.pointerId };
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointer */ }
+  });
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const dx = e.clientX - drag.sx;
+    const dy = e.clientY - drag.sy;
+    if (!drag.moved) {
+      if (Math.hypot(dx, dy) < 6) return;
+      drag.moved = true;
+      drag.el.classList.add('lift');
+    }
+    drag.el.style.transform = `translate(${dx}px, ${dy}px)`;
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    drag = null;
+    d.el.classList.remove('lift');
+    d.el.style.transform = '';
+    if (!d.moved) return;                      // a click: the click handler says the line
+    justDragged = true;
+    setTimeout(() => { justDragged = false; }, 0);   // the click, if any, fires before this; a cancel never clicks
+    dropAt(d.id, ((e.clientX - d.r.left) / d.r.width) * 100);
+  }
+  addEventListener('pointerup', endDrag);
+  addEventListener('pointercancel', endDrag);
+
+  boxesEl.addEventListener('click', e => {
+    const el = e.target.closest('.box');
+    if (!el) return;
+    if (justDragged) { justDragged = false; return; }
+    say(byId.get(el.dataset.id).line);
+  });
+  // keyboard: left and right move a box a column; enter says its line (it's a button)
+  boxesEl.addEventListener('keydown', e => {
+    const el = e.target.closest('.box');
+    if (!el || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const from = cols.findIndex(c => c.includes(el.dataset.id));
+    const to = from + (e.key === 'ArrowLeft' ? -1 : 1);
+    if (to < 0) { say(D.stairs || ''); return; }
+    if (to >= COLS) return;
+    dropAt(el.dataset.id, LEFT + to * COLW + COLW / 2);
+    el.focus();
+  });
+
+  place(false);
+  persist();
+  say(D.intro || '');
+
+  // until the door is clear, the room points at the draft once a visit: when nothing else is
+  // being said and nobody has started moving things yet
+  const movesAtLoad = saved.moves;
+  const draftWatch = setInterval(() => {
+    if (saved.cleared || saved.moves !== movesAtLoad || !D.draft) { clearInterval(draftWatch); return; }
+    if (performance.now() - saidAt < 5000 || document.hidden) return;
+    clearInterval(draftWatch);
+    say(D.draft);
+  }, 1000);
+})();
+</script>
+</body>
+</html>

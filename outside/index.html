@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en" data-quiet>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>outside · cizole</title>
+<link rel="icon" href="../favicon.svg?v=2" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+  html, body { height: 100%; overflow: hidden; background: #0b0d12; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .says {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 28px;
+    z-index: 2;
+    margin: 0;
+    padding: 0 16px;
+    color: rgba(235, 229, 214, 0.85);
+    font-size: 15px;
+    line-height: 1.5;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 1.6s;
+    pointer-events: none;
+  }
+  .says.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    .says { transition: none; }
+  }
+</style>
+</head>
+<body>
+<a class="lobby-link" href="../">&larr; lobby</a>
+<canvas id="sky" aria-label="outside. a hill, whatever the weather is, whatever time it is there."></canvas>
+<p class="says" id="says" role="status"></p>
+
+<!-- the shared scripts come first here: this page reads CIZOLE_DUST at load -->
+<script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
+<script src="../assets/away.js"></script>
+<script>
+(() => {
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const saysEl = document.getElementById('says');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dust = window.CIZOLE_DUST;
+  const D = (window.CIZOLE_DUST_DATA || {}).outside || {};
+  const COORDS = D.coords || {};
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const mix = (a, b, t) => a + (b - a) * t;
+  const rgbMix = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+  const css = (c, a = 1) => `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${a})`;
+  const get = k => { try { return localStorage.getItem(k); } catch (err) { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch (err) { /* storage off */ } };
+  function mulberry32(a) {
+    return () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- where, and what the weather is ----------
+  const id = get('cizole.weather.mountain') || 'snowshoe';
+  const CACHE = 'cizole.weather.cache.' + id;
+  const FRESH_MS = 30 * 60 * 1000;
+  // nothing out here ever shows an error. with no data it's a plain sky by the local clock.
+  const PLAIN = { offset: null, sunrise: null, sunset: null, temp: 8, code: 0, cloud: 20, wind: 5, visibility: 30000, snowDepth: 0 };
+  let wx = null;   // the same shape the weather room caches
+  function cached() {
+    try {
+      const d = JSON.parse(get(CACHE) || 'null');
+      if (d && Number.isFinite(d.fetchedAt) && Date.now() - d.fetchedAt < FRESH_MS) return d;
+    } catch (err) { /* not ours */ }
+    return null;
+  }
+  async function fetchWx() {
+    const c = COORDS[id];
+    if (!c) return null;
+    const FIELDS = 'temperature_2m,apparent_temperature,precipitation,rain,showers,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,visibility,snow_depth';
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${c[0]}&longitude=${c[1]}&current=${FIELDS}&daily=sunrise,sunset&timezone=auto&forecast_days=1`;
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('weather ' + r.status);
+    const j = await r.json();
+    // the same bar the weather room sets before it caches: a 200 without a temperature is no data,
+    // and must not overwrite a good entry the weather room is relying on
+    if (!j || !j.current || typeof j.current.temperature_2m !== 'number') return null;
+    const cur = j.current;
+    const d = {
+      fetchedAt: Date.now(),
+      offset: j.utc_offset_seconds ?? 0,
+      elevation: j.elevation ?? null,
+      sunrise: j.daily?.sunrise?.[0] ?? null,
+      sunset: j.daily?.sunset?.[0] ?? null,
+      temp: cur.temperature_2m ?? 0,
+      feels: cur.apparent_temperature ?? cur.temperature_2m ?? 0,
+      precip: cur.precipitation ?? 0,
+      rain: (cur.rain ?? 0) + (cur.showers ?? 0),
+      snowfall: cur.snowfall ?? 0,
+      code: cur.weather_code ?? 0,
+      cloud: cur.cloud_cover ?? 0,
+      wind: cur.wind_speed_10m ?? 0,
+      windDir: cur.wind_direction_10m ?? 0,
+      gusts: cur.wind_gusts_10m ?? cur.wind_speed_10m ?? 0,
+      isDay: cur.is_day ?? 1,
+      visibility: cur.visibility ?? 30000,
+      snowDepth: cur.snow_depth ?? 0,
+    };
+    set(CACHE, JSON.stringify(d));
+    return d;
+  }
+  const w = () => wx || PLAIN;
+  const n = (v, d) => (Number.isFinite(v) ? v : d);   // a cached entry may be missing fields
+
+  const minutesOf = s => { const [h, m] = String(s).slice(11, 16).split(':').map(Number); return h * 60 + m; };
+  function localMinutes() {
+    if (!Number.isFinite(w().offset)) { const t = new Date(); return t.getHours() * 60 + t.getMinutes() + t.getSeconds() / 60; }
+    const t = new Date(Date.now() + w().offset * 1000);
+    return t.getUTCHours() * 60 + t.getUTCMinutes() + t.getUTCSeconds() / 60;
+  }
+  // 1 at noon, 0 at the horizon, -1 in the middle of the night
+  function sun() {
+    const t = localMinutes();
+    const rise = typeof w().sunrise === 'string' ? minutesOf(w().sunrise) : 390;
+    const sett = typeof w().sunset === 'string' ? minutesOf(w().sunset) : 1140;
+    if (t >= rise && t <= sett) return Math.sin(Math.PI * (t - rise) / Math.max(1, sett - rise));
+    const night = 1440 - (sett - rise);
+    const since = t > sett ? t - sett : t + 1440 - sett;
+    return -Math.sin(Math.PI * since / Math.max(1, night));
+  }
+  const SNOW = new Set([71, 73, 75, 77, 85, 86]);
+  const RAIN = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
+  const snowing = () => SNOW.has(n(w().code, 0));
+  const raining = () => RAIN.has(n(w().code, 0));
+  const snowOnGround = () => n(w().snowDepth, 0) > 0 || snowing();
+  const cold = () => n(w().temp, 8) < 5;
+
+  // ---------- the scene ----------
+  let W = 0, H = 0;
+  let stars = [], ridgeFar = [], ridgeNear = [], trees = [], clouds = [], flakes = [], drops = [], tufts = [];
+  const puffs = [];
+  const hill = x => H * (0.70 + 0.09 * (x / W)) + 10 * Math.sin(x * 0.006 + 3);
+  function rebuild() {
+    const rnd = mulberry32(7);
+    stars = Array.from({ length: 170 }, () => ({ x: rnd() * W, y: rnd() * H * 0.6, r: 0.4 + rnd() * 1.1, ph: rnd() * TAU, sp: 0.5 + rnd() * 1.5 }));
+    ridgeFar = []; ridgeNear = [];
+    for (let x = 0; x <= W + 8; x += 8) {
+      ridgeFar.push([x, H * 0.56 + 26 * Math.sin(x * 0.004 + 1) + 14 * Math.sin(x * 0.011 + 2) + 7 * Math.sin(x * 0.023)]);
+      ridgeNear.push([x, H * 0.64 + 30 * Math.sin(x * 0.003 + 4) + 12 * Math.sin(x * 0.009 + 1)]);
+    }
+    trees = [];
+    const count = Math.round(clamp(W / 38, 16, 56));
+    for (let i = 0; i < count; i++) {
+      const x = (i + 0.2 + rnd() * 0.6) * (W / count);
+      const k = Math.min(ridgeNear.length - 1, Math.round(x / 8));
+      trees.push({ x, y: ridgeNear[k][1] + 4, h: 18 + rnd() * 26, ph: rnd() * TAU });
+    }
+    // grass: thick by your feet, thin up by the crest
+    tufts = Array.from({ length: Math.round(clamp(W * 0.7, 260, 1300)) }, () => {
+      const x = rnd() * W, near = Math.sqrt(rnd());
+      return { x, y: mix(hill(x) + 3, H + 6, near), h: 2 + near * (5 + rnd() * 8), lean: (rnd() - 0.5) * 9, shade: rnd(), ph: rnd() * TAU };
+    }).sort((a, b) => a.y - b.y);
+    const cc = Math.round(clamp(n(w().cloud, 20) / 100, 0, 1) * 9);
+    clouds = Array.from({ length: cc }, () => {
+      const wd = 150 + rnd() * 240, ht = 34 + rnd() * 34;
+      // a row of soft puffs, tallest in the middle
+      const many = Math.ceil(wd / (ht * 0.32));
+      const bumps = Array.from({ length: many }, (_, i) => {
+        const u = clamp((i + rnd()) / many, 0, 1), r = ht * (0.55 + 0.55 * Math.sin(Math.PI * u)) * (0.7 + rnd() * 0.5);
+        return { x: (u - 0.5) * wd, y: -r * 0.35 + rnd() * ht * 0.2, r };
+      });
+      return { x: rnd() * W, y: H * (0.08 + rnd() * 0.3), wd, ht, bumps, sprite: null };
+    });
+    cloudKey = '';
+    flakes = Array.from({ length: 220 }, () => ({ x: rnd() * W, y: rnd() * H, r: 1 + rnd() * 1.6, sp: 0.5 + rnd() * 1.1, ph: rnd() * TAU }));
+    drops = Array.from({ length: 170 }, () => ({ x: rnd() * W, y: rnd() * H, len: 8 + rnd() * 8, sp: 7 + rnd() * 4 }));
+  }
+  function size() {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    W = innerWidth;
+    H = innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    rebuild();
+    if (reduceMotion) draw(performance.now());
+  }
+
+  // clouds are painted once and moved around; the paint gets redone when the light changes
+  let cloudKey = '';
+  function paintClouds(color) {
+    const key = color.map(v => Math.round(v / 4)).join();
+    if (key === cloudKey) return;
+    cloudKey = key;
+    for (const c of clouds) {
+      const pad = c.ht * 1.4;
+      const sp = c.sprite || document.createElement('canvas');
+      sp.width = Math.ceil(c.wd + pad * 2);
+      sp.height = Math.ceil(c.ht * 3);
+      const s = sp.getContext('2d');
+      s.translate(sp.width / 2, c.ht * 1.8);
+      for (const b of c.bumps) {
+        const g = s.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        g.addColorStop(0, css(color, 0.5));
+        g.addColorStop(0.5, css(color, 0.26));
+        g.addColorStop(1, css(color, 0));
+        s.fillStyle = g;
+        s.beginPath(); s.arc(b.x, b.y, b.r, 0, TAU); s.fill();
+      }
+      c.sprite = sp;
+    }
+  }
+
+  function ridge(points, color) {
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  let lastPuff = 0;
+  function draw(now) {
+    const alt = sun();
+    const day = clamp((alt + 0.12) / 0.4, 0, 1);              // 0 at night, 1 by mid-morning
+    const glow = Math.max(0, 1 - Math.abs(alt) / 0.18);         // sunrise and sunset, near the horizon
+    const night = clamp(-alt / 0.15, 0, 1);
+    const overcast = clamp(n(w().cloud, 20) / 100, 0, 1);
+    const wind = n(w().wind, 5);
+    const gray = overcast * 0.55;
+
+    // sky
+    let top = rgbMix([6, 7, 13], [111, 166, 222], day);
+    let bot = rgbMix(rgbMix([13, 16, 32], [219, 230, 239], day), [208, 138, 82], glow * 0.8);
+    top = rgbMix(top, rgbMix([24, 26, 32], [150, 156, 164], day), gray);
+    bot = rgbMix(bot, rgbMix([34, 36, 42], [190, 196, 202], day), gray);
+    const sky = ctx.createLinearGradient(0, 0, 0, H * 0.75);
+    sky.addColorStop(0, css(top));
+    sky.addColorStop(1, css(bot));
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // stars, and a moon
+    const starA = night * (1 - overcast * 0.9);
+    if (starA > 0.01) {
+      for (const s of stars) {
+        const tw = reduceMotion ? 0.8 : 0.55 + 0.45 * Math.sin(now * 0.001 * s.sp + s.ph);
+        ctx.fillStyle = `rgba(235, 238, 245, ${(starA * tw).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU); ctx.fill();
+      }
+      const mx = W * 0.78, my = H * 0.2;
+      const halo = ctx.createRadialGradient(mx, my, 10, mx, my, 90);
+      halo.addColorStop(0, `rgba(233, 237, 242, ${(0.22 * starA).toFixed(3)})`);
+      halo.addColorStop(1, 'rgba(233, 237, 242, 0)');
+      ctx.fillStyle = halo; ctx.fillRect(mx - 90, my - 90, 180, 180);
+      ctx.fillStyle = `rgba(233, 237, 242, ${(0.9 * starA).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(mx, my, 22, 0, TAU); ctx.fill();
+    }
+
+    // clouds
+    const cloudCol = rgbMix(rgbMix([30, 32, 42], [240, 243, 246], day), [226, 160, 122], glow * 0.35);
+    paintClouds(rgbMix(cloudCol, rgbMix([24, 26, 32], [150, 156, 166], day), clamp((overcast - 0.5) * 1.3, 0, 0.6)));
+    for (const c of clouds) {
+      if (!reduceMotion) { c.x -= 0.08 + wind * 0.006; if (c.x < -c.wd) c.x = W + c.wd; }
+      ctx.globalAlpha = 0.6 + overcast * 0.3;
+      ctx.drawImage(c.sprite, c.x - c.sprite.width / 2, c.y - c.ht * 1.8);
+    }
+    ctx.globalAlpha = 1;
+
+    // ridges, trees, the hill
+    ridge(ridgeFar, css(rgbMix([18, 20, 30], [128, 148, 172], day)));
+    const haze = ctx.createLinearGradient(0, H * 0.52, 0, H * 0.68);   // the air between here and there
+    haze.addColorStop(0, css(bot, 0));
+    haze.addColorStop(1, css(bot, 0.45));
+    ctx.fillStyle = haze; ctx.fillRect(0, H * 0.52, W, H * 0.2);
+    ridge(ridgeNear, css(rgbMix([12, 14, 20], [70, 88, 96], day)));
+    ctx.fillStyle = css(rgbMix([8, 10, 14], [34, 52, 44], day));
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i];
+      const sway = reduceMotion ? 0 : Math.sin(now * 0.0011 + t.ph) * wind * 0.045;
+      // three skirts, each narrower and further into the wind
+      for (const [lo, hi, half] of [[0.06, 0.55, 0.3], [0.32, 0.78, 0.23], [0.58, 1, 0.15]]) {
+        ctx.beginPath(); ctx.moveTo(t.x + sway * lo - t.h * half, t.y - t.h * lo); ctx.lineTo(t.x + sway * hi, t.y - t.h * hi); ctx.lineTo(t.x + sway * lo + t.h * half, t.y - t.h * lo); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillRect(t.x - t.h * 0.03, t.y - t.h * 0.08, t.h * 0.06, t.h * 0.1);
+    }
+    const ground = snowOnGround() ? rgbMix([150, 160, 180], [236, 241, 246], day) : rgbMix([22, 24, 20], [92, 104, 74], day);
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 8; x += 8) ctx.lineTo(x, hill(x));
+    ctx.lineTo(W, H); ctx.closePath();
+    const slope = ctx.createLinearGradient(0, H * 0.7, 0, H);
+    slope.addColorStop(0, css(ground));
+    slope.addColorStop(1, css(rgbMix(ground, [8, 10, 14], snowOnGround() ? 0.16 : 0.38)));
+    ctx.fillStyle = slope; ctx.fill();
+    if (!snowOnGround()) {
+      const blade = [rgbMix(ground, [6, 8, 6], 0.35), rgbMix(ground, [190, 196, 130], 0.16)];
+      ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+      for (const side of [0, 1]) {
+        ctx.strokeStyle = css(blade[side], 0.5);
+        ctx.beginPath();
+        for (const g of tufts) {
+          if ((g.shade > 0.5 ? 1 : 0) !== side) continue;
+          const sway = reduceMotion ? 0 : Math.sin(now * 0.0013 + g.ph + g.x * 0.004) * Math.min(4, wind * 0.12) * g.h / 11;
+          for (const o of [-1.3, 1.1]) { ctx.moveTo(g.x + o, g.y); ctx.lineTo(g.x + o * 1.6 + g.lean * 0.6 + sway, g.y - g.h * (o < 0 ? 0.65 : 1)); }
+        }
+        ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+    }
+
+    // the cellar door you came out of, open, with the basement's light spilling onto the hill
+    const cx = W * 0.22, cy = hill(W * 0.22);
+    const spill = ctx.createRadialGradient(cx, cy + 6, 4, cx, cy + 6, 110);
+    const lamp = 1 - day * 0.7;                                 // a basement bulb doesn't do much at noon
+    spill.addColorStop(0, `rgba(255, 205, 130, ${(0.38 * lamp).toFixed(3)})`);
+    spill.addColorStop(1, 'rgba(255, 205, 130, 0)');
+    ctx.save();                                                 // it lands on the hill, not on the sky behind it
+    ctx.beginPath(); ctx.moveTo(cx - 120, cy + 130);
+    for (let x = cx - 120; x <= cx + 120; x += 8) ctx.lineTo(x, hill(x));
+    ctx.lineTo(cx + 120, cy + 130); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = spill; ctx.fillRect(cx - 120, cy - 120, 240, 250);
+    ctx.restore();
+    const lit = ctx.createRadialGradient(cx, cy - 14, 4, cx, cy - 14, 64);   // a little of it hangs in the doorway
+    lit.addColorStop(0, `rgba(255, 205, 130, ${(0.22 * lamp).toFixed(3)})`);
+    lit.addColorStop(1, 'rgba(255, 205, 130, 0)');
+    ctx.fillStyle = lit; ctx.fillRect(cx - 64, cy - 78, 128, 128);
+    ctx.fillStyle = '#17150f';
+    ctx.beginPath(); ctx.moveTo(cx - 26, cy + 2); ctx.lineTo(cx + 26, cy + 2); ctx.lineTo(cx + 20, cy - 30); ctx.lineTo(cx - 20, cy - 30); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255, 210, 140, 0.45)';
+    ctx.fillRect(cx - 17, cy - 27, 34, 28);
+    ctx.strokeStyle = '#4a3f2a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx - 26, cy + 2); ctx.lineTo(cx + 26, cy + 2); ctx.lineTo(cx + 20, cy - 30); ctx.lineTo(cx - 20, cy - 30); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = '#3b3224';                                  // the leaf, thrown open and leaning on the hill
+    ctx.beginPath(); ctx.moveTo(cx - 26, cy + 2); ctx.lineTo(cx - 20, cy - 30); ctx.lineTo(cx - 58, cy - 22); ctx.lineTo(cx - 64, cy + 8); ctx.closePath(); ctx.fill();
+
+    // a bench
+    const bx = W * 0.72, by = hill(W * 0.72) + 9;
+    const under = ctx.createRadialGradient(bx, 0, 4, bx, 0, 46);
+    under.addColorStop(0, 'rgba(0, 0, 0, 0.3)');
+    under.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.save(); ctx.translate(0, by); ctx.scale(1, 0.14);
+    ctx.fillStyle = under; ctx.fillRect(bx - 46, -46, 92, 92);
+    ctx.restore();
+    ctx.fillStyle = '#2c2418';
+    ctx.fillRect(bx - 30, by - 40, 4, 40); ctx.fillRect(bx + 26, by - 40, 4, 40);
+    ctx.fillStyle = css(rgbMix([34, 28, 20], [92, 72, 45], day));
+    ctx.fillRect(bx - 34, by - 24, 68, 4); ctx.fillRect(bx - 34, by - 18, 68, 4); ctx.fillRect(bx - 34, by - 40, 68, 4); ctx.fillRect(bx - 34, by - 33, 68, 4);
+    if (snowOnGround()) {                                       // nobody's sat on it yet
+      ctx.fillStyle = css(ground);
+      ctx.fillRect(bx - 34, by - 43, 68, 3); ctx.fillRect(bx - 33, by - 27, 66, 3);
+    }
+
+    // weather
+    if (snowing()) {
+      ctx.fillStyle = 'rgba(245, 248, 255, 0.85)';
+      for (const f of flakes) {
+        if (!reduceMotion) { f.y += f.sp; f.x += Math.sin(now * 0.001 + f.ph) * 0.4 + wind * 0.02; if (f.y > H) { f.y = -4; f.x = Math.random() * W; } if (f.x > W + 4) f.x = -4; if (f.x < -4) f.x = W + 4; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill();
+      }
+    } else if (raining()) {
+      ctx.strokeStyle = 'rgba(214, 224, 240, 0.5)'; ctx.lineWidth = 1;
+      for (const d of drops) {
+        if (!reduceMotion) { d.y += d.sp; d.x += wind * 0.03; if (d.y > H) { d.y = -20; d.x = Math.random() * W; } if (d.x > W + 4) d.x = -4; }
+        ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x + wind * 0.05, d.y + d.len); ctx.stroke();
+      }
+    }
+
+    // your breath, when it's cold enough to see it
+    if (cold() && !reduceMotion) {
+      if (now - lastPuff > 3500 + Math.random() * 1500) { lastPuff = now; puffs.push({ t: now }); }
+      for (let i = puffs.length - 1; i >= 0; i--) {
+        const age = (now - puffs[i].t) / 2400;
+        if (age >= 1) { puffs.splice(i, 1); continue; }
+        const px = W * 0.5 + age * 22, py = H * 0.95 - age * 60, pr = 14 + age * 34;
+        const a = 0.22 * Math.min(1, age * 5) * (1 - age);
+        const breath = ctx.createRadialGradient(px, py, 0, px, py, pr);
+        breath.addColorStop(0, `rgba(235, 240, 248, ${a.toFixed(3)})`);
+        breath.addColorStop(1, 'rgba(235, 240, 248, 0)');
+        ctx.fillStyle = breath;
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
+      }
+    }
+
+    // fog
+    if (n(w().visibility, 30000) < 1000) {
+      ctx.fillStyle = 'rgba(200, 205, 212, 0.45)';
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  // ---------- run ----------
+  addEventListener('resize', size);
+  wx = cached();                                                // before size(): it lays out as many clouds as there are
+  size();
+  if (!wx) fetchWx().then(d => { if (d) { wx = d; rebuild(); if (reduceMotion) draw(performance.now()); } }).catch(() => { /* a plain sky, then */ });
+  if (reduceMotion) {
+    setInterval(() => draw(performance.now()), 60000);     // the sun still moves
+  } else {
+    (function frame(now) {
+      if (!document.hidden) draw(now);
+      requestAnimationFrame(frame);
+    })(performance.now());
+  }
+
+  // ---------- two lines, once ----------
+  function show(text) { saysEl.textContent = text; saysEl.classList.add('on'); }
+  const silent = !!(dust && dust.flag('o'));
+  if (!silent) {
+    setTimeout(() => show(D.joke || ''), 20000);
+    setTimeout(() => saysEl.classList.remove('on'), 32000);
+    setTimeout(() => {
+      show(D.line || '');
+      if (dust) {
+        dust.setFlag('o', 1);
+        dust.setFlag('ow', snowing() ? 'snow' : 'other');
+        dust.reach('outside.stayed');
+      }
+    }, 90000);
+  }
+})();
+</script>
+</body>
+</html>

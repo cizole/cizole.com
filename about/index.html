@@ -201,7 +201,7 @@
     <h2>current status</h2>
     <div class="status" role="status">
       <div class="status-row"><i class="dot ok"></i><span class="what">cizole.com</span><span class="state">operational</span></div>
-      <div class="status-row"><i class="dot warn"></i><span class="what">cole</span><span class="state">questionable</span></div>
+      <div class="status-row"><i class="dot warn"></i><span class="what">cole</span><span class="state" id="cole-state">questionable</span></div>
       <div class="status-row"><i class="dot warn" id="motivation-dot"></i><span class="what">motivation</span><span class="state" id="motivation">intermittent</span></div>
       <div class="status-row"><i class="dot warn"></i><span class="what">rabbit holes</span><span class="state" id="holes">3 open</span></div>
       <div class="status-row"><i class="dot ok"></i><span class="what">coffee</span><span class="state">required</span></div>
@@ -285,6 +285,7 @@
   setInterval(() => {
     if (Date.now() < missedUntil) return;
     const mins = (Date.now() - loaded) / 60000;
+    if (mins >= 5 && window.CIZOLE_DUST) window.CIZOLE_DUST.reach('about.pedestal');
     tent.textContent = mins < 5 ? 'the exhibit is on break. back in 5 minutes.'
       : mins < 10 ? 'the exhibit is on break. back in 5 minutes. we mean it this time.'
       : 'the exhibit is on break. back in 5 minutes. (this sign is not updated automatically.)';
@@ -300,10 +301,16 @@
   // ---------- status board ----------
   const MOTIVATION = [['intermittent', 'warn'], ['present', 'ok'], ['intermittent', 'warn'], ['absent', 'bad'], ['intermittent', 'warn']];
   let m = 0;
+  let cycles = 0;
   setInterval(() => {
     m = (m + 1) % MOTIVATION.length;
     $('motivation').textContent = MOTIVATION[m][0];
     $('motivation-dot').className = 'dot ' + MOTIVATION[m][1];
+    // one cycle in six, at depth, the board says about him what it says about everything else that isn't fine
+    cycles++;
+    const dust = window.CIZOLE_DUST;
+    const best = cycles % 6 === 0 && dust && dust.echo('about.best', 2, () => {});
+    $('cole-state').textContent = best ? dust.data.echoes['about.best'] : 'questionable';
   }, 7000);
 
   // rabbit holes only ever go up
@@ -396,9 +403,24 @@
     row.append(dot, what, state);
     $('checked').insertAdjacentElement('beforebegin', row);
   });
+
+  // one more question, under the one about 023. the answer changes once you've found what it denies.
+  addEventListener('DOMContentLoaded', () => {
+    const dust = window.CIZOLE_DUST;
+    const faq = dust && dust.ok && dust.data.faq;
+    const before = document.querySelector('.faq dt:last-of-type');
+    if (!faq || !faq.q || !before) return;
+    const dt = document.createElement('dt');
+    dt.textContent = faq.q;
+    const dd = document.createElement('dd');
+    dd.textContent = dust.has('basement.dark') && faq.after ? faq.after : faq.a;
+    before.before(dt, dd);
+  });
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>

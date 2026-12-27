@@ -828,13 +828,16 @@
     document.body.classList.add('incident');
     prod.el.classList.add('alarmed');
     const n = 4400 + Math.floor(Math.random() * 600);
-    later([
+    const dust = window.CIZOLE_DUST;
+    const lines = [
       [0, 'pager', `INCIDENT #${n} opened: someone touched prod.`, 'err'],
       [1000, 'pager', 'paging on-call: cole', 'err'],
       [2000, 'cole', 'status: questionable', 'warn'],
       [3000, 'prod-01', "i'm fine."],
       [4600, 'pager', `#${n} resolved. root cause: a visitor. action items: none.`, 'quiet'],
-    ]);
+    ];
+    if (dust && dust.echo('server.rotation', 1, () => {})) lines.splice(2, 0, [1500, 'pager', dust.data.echoes['server.rotation'], 'err']);
+    later(lines);
     setTimeout(() => {
       incidentOn = false;
       document.body.classList.remove('incident');
@@ -1061,6 +1064,8 @@
 })();
 </script>
 <script src="../assets/rooms.js"></script>
+<script src="../assets/dust-data.js"></script>
+<script src="../assets/dust.js"></script>
 <script src="../assets/away.js"></script>
 </body>
 </html>
